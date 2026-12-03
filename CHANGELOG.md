@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ### Fixed
 
+- **构建脚本 `Get-FileHash` 兼容**: `make-patch.ps1` 的 SHA256 改为 Get-FileHash 优先、.NET 回退；`Compress-Archive` 失败时回退 `ZipFile`，避免模块未加载/受限主机导致增量包生成失败
+- **构建脚本中文乱码**: `make-patch.ps1` / `package.ps1` 改为 UTF-8 BOM，Windows PowerShell 5.x 正确读取「过程SPC监控平台.exe」等中文路径，避免 manifest/增量包文件名键乱码
 - **品项可见性统一**: 修正值、实时看板、SPC、过程能力、数据管理、指标预测、预警中心均隐藏「品项管理中停用」或「取消全部指标勾选」的品项；修正值编辑/列表只展示仍勾选的监测指标
 - **空勾选语义**: 取消全部指标勾选时后端保留空数组（不再删除 key），避免前端回退为显示全部指标
 - **品项编码含 `/` 导致配置失效**: 前端 API 路径对品项/指标编码做安全编码（`/` 双重编码），后端路径参数统一解码；规格限、修正值、监测指标、预测、类别、别名、SPC 等接口可正常读写含 `/` 的编码

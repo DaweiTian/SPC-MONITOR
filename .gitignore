@@ -205,3 +205,14 @@ keys/
 *.pfx
 *key-output*
 launcher/key-output.txt
+
+# 内部文件
+奖项申报/
+
+# 打包构建产物
+backend/ft1-backend/
+backend/ft1-backend.exe
+backend/run.dist/
+backend/%BACKEND_DIST%/
+launcher/gen/
+launcherft1-backend/

@@ -1,5 +1,6 @@
-# Generate file manifest + incremental patch zip vs previous version
+﻿# Generate file manifest + incremental patch zip vs previous version
 # Usage: powershell -File scripts\make-patch.ps1 [-ProjectDir <root>] [-ServerBase http://host:port]
+# NOTE: This file MUST be saved as UTF-8 with BOM so Windows PowerShell 5.1 reads Chinese literals correctly.
 param(
     [string]$ProjectDir = "",
     [string]$ServerBase = "http://106.13.77.213:9090",
@@ -7,6 +8,12 @@ param(
     [switch]$SkipPatch
 )
 $ErrorActionPreference = "Stop"
+
+# Windows PowerShell 5.x: ensure console can print Chinese (script source needs UTF-8 BOM)
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+    try { $OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+}
 
 if (-not $ProjectDir) { $ProjectDir = Split-Path $PSScriptRoot -Parent }
 # cmd 传参 "%VAR%" 且 VAR 以 \ 结尾时，会变成 path"；先剥掉引号与尾部分隔符
@@ -31,7 +38,37 @@ if (-not (Test-Path $ManifestDir)) { New-Item -ItemType Directory -Force -Path $
 Write-Host "=== Build file manifest v$Version ==="
 
 function Get-Sha256([string]$Path) {
-    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    # 优先 Get-FileHash（PS4+）；失败时回退 .NET SHA256，兼容模块未加载/受限主机
+    try {
+        $cmd = Get-Command -Name Get-FileHash -ErrorAction SilentlyContinue
+        if ($cmd) {
+            return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    } catch { }
+
+    try {
+        if (-not (Get-Module -Name Microsoft.PowerShell.Utility -ErrorAction SilentlyContinue)) {
+            Import-Module Microsoft.PowerShell.Utility -ErrorAction SilentlyContinue | Out-Null
+        }
+        $cmd = Get-Command -Name Get-FileHash -ErrorAction SilentlyContinue
+        if ($cmd) {
+            return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    } catch { }
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = $null
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        $hashBytes = $sha.ComputeHash($stream)
+        $sb = New-Object System.Text.StringBuilder ($hashBytes.Length * 2)
+        foreach ($b in $hashBytes) { [void]$sb.Append($b.ToString("x2")) }
+        return $sb.ToString()
+    } finally {
+        if ($stream) { $stream.Dispose() }
+        if ($sha -and $sha.PSObject.Methods['Dispose']) { $sha.Dispose() }
+        elseif ($sha) { $sha.Clear() }
+    }
 }
 
 $fileMap = [ordered]@{}
@@ -194,7 +231,14 @@ try {
     }
 
     if (Test-Path $patchPath) { Remove-Item $patchPath -Force }
-    Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $patchPath -CompressionLevel Optimal
+    try {
+        Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $patchPath -CompressionLevel Optimal
+    } catch {
+        # Compress-Archive 需要 PS5+ Microsoft.PowerShell.Archive；失败时用 .NET ZipFile
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        if (Test-Path $patchPath) { Remove-Item $patchPath -Force }
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($staging, $patchPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    }
 } finally {
     Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
 }

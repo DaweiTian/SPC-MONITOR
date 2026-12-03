@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $PROJECT_DIR = $PSScriptRoot
 $LAUNCHER_DIR = Join-Path $PROJECT_DIR "launcher"
