@@ -30,8 +30,23 @@ async def broadcast_typed(msg_type: str, data: dict):
 async def websocket_endpoint(websocket: WebSocket):
     # Accept api_key from header (preferred) or query param (backward compat)
     api_key = websocket.headers.get("x-api-key", websocket.query_params.get("api_key"))
-    from backend.app.core.auth import VALID_API_KEYS
-    if api_key not in VALID_API_KEYS:
+    from backend.app.core.auth import (
+        DEFAULT_API_KEY,
+        FT1_API_KEY,
+        _get_shared_password,
+        _is_loopback,
+        _is_valid_session_token,
+    )
+    shared_password = _get_shared_password()
+    valid = False
+    if api_key:
+        if _is_valid_session_token(api_key, shared_password):
+            valid = True
+        elif api_key == FT1_API_KEY:
+            valid = True
+        elif api_key == DEFAULT_API_KEY and _is_loopback(websocket):
+            valid = True
+    if not valid:
         await websocket.close(code=4001, reason="Invalid API key")
         return
     await websocket.accept()

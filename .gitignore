@@ -216,3 +216,10 @@ backend/run.dist/
 backend/%BACKEND_DIST%/
 launcher/gen/
 launcherft1-backend/
+
+# 本地验证 / 浏览器自动化临时文件
+.playwright-mcp/
+/app-dashboard.png
+/settings-theme.png
+/*.playwright*.png
+commit-msg.txt
