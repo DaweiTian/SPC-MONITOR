@@ -187,6 +187,15 @@
   opacity: 0.95;
 }
 
+[data-theme="fresh"] .footerVersionBadge {
+  color: var(--sidebar-text-secondary, #5b726c);
+}
+
+[data-theme="fresh"] .footerVersionBadge:hover,
+[data-theme="fresh"] .footerVersionBadge:focus-visible {
+  color: var(--sidebar-text, #1f2d2a);
+}
+
 [data-theme="business"] .footerPoweredByImg {
   /* SVG 默认深蓝字在深蓝侧栏上不可见 → 提亮 */
   filter: brightness(1.55) saturate(0.9);
@@ -246,7 +255,7 @@
   font-size: 11px;
   padding: 6px 8px;
   margin: -6px -8px;
-  color: rgba(0, 212, 255, 0.55);
+  color: var(--accent-cyan);
   font-family: 'Orbitron', 'Courier New', monospace;
   white-space: nowrap;
   letter-spacing: 1.5px;
@@ -264,8 +273,8 @@
 
 .footerVersionBadge:hover,
 .footerVersionBadge:focus-visible {
-  color: rgba(0, 212, 255, 0.9);
-  background: rgba(0, 212, 255, 0.08);
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
   outline: none;
 }
 
@@ -505,7 +514,7 @@
   height: 28px;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   outline: none;
@@ -515,7 +524,7 @@
 
 .topbarBtn:hover {
   background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--text-primary);
 }
 
 .topbarBtnClose:hover {
@@ -612,7 +621,7 @@
   left: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
-  background: #1a2332;
+  background: var(--bg-card, #1a2332);
   color: var(--text-primary);
   padding: 5px 12px;
   border-radius: 4px;

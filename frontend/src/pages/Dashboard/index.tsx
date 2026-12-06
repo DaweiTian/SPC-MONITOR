@@ -16,8 +16,6 @@ import type { DashboardData, SchedulerStatus, Product, Indicator, MonitorData, C
 import styles from './Dashboard.module.css'
 import { useThemeToken } from '../../contexts/ThemeContext'
 
-const pal = chartsPalette()
-
 /* ────────── 品项模式 ────────── */
 type ProductMode = 'auto' | 'manual'
 
@@ -73,6 +71,7 @@ function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T 
  * ================================================================ */
 export const Dashboard: React.FC = () => {
   const themeToken = useThemeToken()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
   /* ── 全局状态 ── */
   const { setCurrentProduct, setCollectionFrequency } = useAppContext()
   const { aliases, productStatus, specLimits: allSpecLimits, loading: metaLoading } = useAppMetadata()
@@ -89,6 +88,8 @@ export const Dashboard: React.FC = () => {
   const [alertRules, setAlertRules] = useState<Record<string, { rule: string; description: string }>>({})
   const [collecting, setCollecting] = useState(false)
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
+  const [savedIndicatorsLoaded, setSavedIndicatorsLoaded] = useState(false)
+  const [productsLoaded, setProductsLoaded] = useState(false)
   const [predData, setPredData] = useState<{ enabled: boolean; data: Array<{ value: number; sample_time: string }>; model_info: { target_name: string; coefficient: number; formula: string; method?: string; method_label?: string; model_version?: string | null; model_metrics?: Record<string, number> | null } | null } | null>(null)
   const [predictionConfig, setPredictionConfig] = useState<Record<string, Record<string, { source_indicator: string; coefficient: number; enabled: boolean }>>>({})
   
@@ -164,7 +165,7 @@ export const Dashboard: React.FC = () => {
       setAlertRules(map)
     }).catch(() => { console.warn('获取预警规则失败，使用默认映射') })
     api.getPredictionConfig().then(setPredictionConfig).catch(() => {})
-    api.getSavedIndicators().then(setSavedIndicators).catch(() => {})
+    api.getSavedIndicators().then(d => { setSavedIndicators(d); setSavedIndicatorsLoaded(true) }).catch(() => setSavedIndicatorsLoaded(true))
   }, [])
 
   useEffect(() => {
@@ -209,8 +210,10 @@ export const Dashboard: React.FC = () => {
         }
       }
       setIndicators(extra.length ? [...base, ...extra] : base)
+      setProductsLoaded(true)
     } catch (e) {
       console.error('获取元数据失败:', e)
+      setProductsLoaded(true)
     }
   }, [])
 
@@ -634,7 +637,7 @@ export const Dashboard: React.FC = () => {
    * ================================================================ */
   return (
     <div>
-      {enabledProducts.length === 0 ? (
+      {metaLoading || !productsLoaded || !savedIndicatorsLoaded ? null : enabledProducts.length === 0 ? (
         <EmptyState
           title="暂无可用品项"
           description="请先在配置管理启用品项"

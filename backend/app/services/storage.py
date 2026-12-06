@@ -8,6 +8,10 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# 实测指标码的查询需排除历史预测行；*_pred 码的预测行保留。
+# 用 substr 判断后缀，避免 LIKE 的 '_' 通配/转义坑。
+_PRED_ROW_FILTER = "(is_predicted = 0 OR is_predicted IS NULL OR substr(indicator_code, -5) = '_pred')"
+
 class OnlineStorage:
     """在线监控数据的 SQLite 存储管理"""
     
@@ -183,6 +187,70 @@ class OnlineStorage:
             row = conn.execute("SELECT COUNT(*) FROM monitor_data").fetchone()
             return int(row[0] if row else 0)
 
+    def migrate_legacy_predicted_rows(self) -> int:
+        """把 master 时代写在目标指标码下的预测行改写到 *_pred 码。
+
+        这些旧行会占用 UNIQUE(indicator_code, product_code, sample_time)，
+        导致升级后同键实测数据被 IntegrityError 静默跳过。目标键已有行时删旧预测行
+        （旧预测值可重新计算，实测与已有 *_pred 行优先）。幂等：二次执行无事可做。
+        """
+        with self._connection() as conn:
+            rows = conn.execute(
+                """SELECT id, indicator_code, indicator_name, product_code, sample_time
+                   FROM monitor_data
+                   WHERE is_predicted = 1 AND substr(indicator_code, -5) <> '_pred'"""
+            ).fetchall()
+            migrated = 0
+            for row in rows:
+                new_code = row["indicator_code"] + "_pred"
+                exists = conn.execute(
+                    """SELECT 1 FROM monitor_data
+                       WHERE indicator_code = ? AND product_code = ? AND sample_time = ?""",
+                    (new_code, row["product_code"], row["sample_time"]),
+                ).fetchone()
+                if exists:
+                    conn.execute("DELETE FROM monitor_data WHERE id = ?", (row["id"],))
+                else:
+                    name = row["indicator_name"] or row["indicator_code"]
+                    if not str(name).endswith("（预测）"):
+                        name = f"{name}（预测）"
+                    conn.execute(
+                        "UPDATE monitor_data SET indicator_code = ?, indicator_name = ? WHERE id = ?",
+                        (new_code, name, row["id"]),
+                    )
+                migrated += 1
+            conn.commit()
+            if migrated:
+                logger.warning(f"迁移历史预测行: {migrated} 条改写到 *_pred 指标码")
+            return migrated
+
+    @staticmethod
+    def _insert_record(conn: sqlite3.Connection, record: dict[str, Any], product_code: str | None) -> None:
+        conn.execute(
+            """INSERT INTO monitor_data
+               (indicator_code, indicator_name, product_code, product_name,
+                value, raw_value, correction, unit, upper_limit, lower_limit,
+                is_qualified, sample_time, sample_id, remark, is_predicted)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                record.get("indicator_code"),
+                record.get("indicator_name"),
+                product_code,
+                record.get("product_name"),
+                record.get("value"),
+                record.get("raw_value", record.get("value")),
+                record.get("correction", 0),
+                record.get("unit"),
+                record.get("upper_limit"),
+                record.get("lower_limit"),
+                record.get("is_qualified", 1),
+                record.get("sample_time"),
+                record.get("sample_id"),
+                record.get("remark"),
+                1 if record.get("is_predicted") in (1, True) else 0,
+            ),
+        )
+
     def save_data(self, records: list[dict[str, Any]]) -> int:
         with self._connection() as conn:
             count = 0
@@ -191,32 +259,33 @@ class OnlineStorage:
                 if product_code and product_code in self._disabled_products:
                     continue
                 try:
-                    conn.execute(
-                        """INSERT INTO monitor_data
-                           (indicator_code, indicator_name, product_code, product_name,
-                            value, raw_value, correction, unit, upper_limit, lower_limit,
-                            is_qualified, sample_time, sample_id, remark)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (
-                            record.get("indicator_code"),
-                            record.get("indicator_name"),
-                            product_code,
-                            record.get("product_name"),
-                            record.get("value"),
-                            record.get("raw_value", record.get("value")),
-                            record.get("correction", 0),
-                            record.get("unit"),
-                            record.get("upper_limit"),
-                            record.get("lower_limit"),
-                            record.get("is_qualified", 1),
-                            record.get("sample_time"),
-                            record.get("sample_id"),
-                            record.get("remark"),
-                        ),
-                    )
+                    self._insert_record(conn, record, product_code)
                     count += 1
                 except sqlite3.IntegrityError:
-                    logger.debug(f"Duplicate skipped: {record.get('indicator_code')}/{record.get('product_code')}")
+                    key = (record.get("indicator_code"), product_code, record.get("sample_time"))
+                    old = conn.execute(
+                        """SELECT is_predicted FROM monitor_data
+                           WHERE indicator_code = ? AND product_code = ? AND sample_time = ?""",
+                        key,
+                    ).fetchone()
+                    old_predicted = old is not None and old["is_predicted"] == 1
+                    new_measured = record.get("is_predicted") not in (1, True)
+                    if old_predicted and new_measured:
+                        # 预测行占键时让位给实测，绝不丢真实数据
+                        conn.execute(
+                            """DELETE FROM monitor_data
+                               WHERE indicator_code = ? AND product_code = ? AND sample_time = ?""",
+                            key,
+                        )
+                        self._insert_record(conn, record, product_code)
+                        count += 1
+                        logger.warning(
+                            f"实测覆盖同键预测行: {key[0]}/{key[1]} @ {key[2]}"
+                        )
+                    else:
+                        logger.warning(
+                            f"Duplicate skipped: {record.get('indicator_code')}/{product_code} @ {record.get('sample_time')}"
+                        )
             conn.commit()
             return count
 
@@ -301,7 +370,7 @@ class OnlineStorage:
         exclude_remarks: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         with self._connection() as conn:
-            conditions = ["indicator_code = ?", "product_code = ?", "(is_voided = 0 OR is_voided IS NULL)"]
+            conditions = ["indicator_code = ?", "product_code = ?", "(is_voided = 0 OR is_voided IS NULL)", _PRED_ROW_FILTER]
             params: list[Any] = [indicator_code, product_code]
             for kw in (exclude_remarks or []):
                 conditions.append("(remark IS NULL OR remark NOT LIKE ?)")
@@ -325,7 +394,7 @@ class OnlineStorage:
         exclude_remarks: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         with self._connection() as conn:
-            conditions = ["indicator_code = ?", "product_code = ?", "(is_voided = 0 OR is_voided IS NULL)"]
+            conditions = ["indicator_code = ?", "product_code = ?", "(is_voided = 0 OR is_voided IS NULL)", _PRED_ROW_FILTER]
             params: list[Any] = [indicator_code, product_code]
             if date_from:
                 conditions.append("sample_time >= ?")
@@ -355,7 +424,7 @@ class OnlineStorage:
     ) -> list[dict[str, Any]]:
         """Export data with optional filters (no pagination)."""
         with self._connection() as conn:
-            conditions = ["(is_voided = 0 OR is_voided IS NULL)"]
+            conditions = ["(is_voided = 0 OR is_voided IS NULL)", _PRED_ROW_FILTER]
             params: list[Any] = []
             if product_code:
                 conditions.append("product_code = ?")

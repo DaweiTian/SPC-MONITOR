@@ -1169,6 +1169,8 @@ def get_cross_indicator_prediction(
         predicted_data.append({
             "value": result["predicted_value"],
             "sample_time": d.get("sample_time", ""),
+            "sample_id": d.get("sample_id"),
+            "remark": d.get("remark"),
             "method": result.get("method", "linear"),
             "model_name": result.get("model_name", ""),
             "model_key": result.get("model_key", ""),
@@ -1193,6 +1195,8 @@ def get_cross_indicator_prediction(
                     "value": p["value"],
                     "unit": target_cfg.get("unit") or meta.get("unit", "") or "g/100g",
                     "sample_time": p["sample_time"],
+                    "sample_id": p.get("sample_id"),
+                    "remark": p.get("remark"),
                 }
                 for p in predicted_data
             ])

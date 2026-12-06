@@ -2,6 +2,9 @@ from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 import csv
 import io
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/data", tags=["data"])
 storage = None
@@ -12,7 +15,8 @@ def count_data():
     """本地已入库记录数（保存配置时提示，避免误操作覆盖）。"""
     try:
         count = storage.count_monitor_data()
-    except Exception:
+    except Exception as e:
+        logger.warning(f"查询已入库记录数失败: {e}")
         count = 0
     return {"count": count or 0}
 

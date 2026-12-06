@@ -1,5 +1,5 @@
 import type { EChartsOption } from 'echarts'
-import { getChartPalette } from '../../contexts/ThemeContext'
+import { cssVar, getChartPalette } from '../../contexts/ThemeContext'
 
 export function buildChartTheme(): Partial<EChartsOption> {
   const p = getChartPalette()
@@ -39,10 +39,6 @@ export function chartsPalette() {
     warning: p.warning,
     danger: p.danger,
     info: p.info,
-    series: [p.primary, p.secondary, p.success, p.warning, p.info],
+    series: [p.primary, p.secondary, p.success, cssVar('--chart-4'), p.info],
   }
 }
-
-/** 兼容旧导入：展开时求值当前主题 */
-export const chartTheme: Partial<EChartsOption> = buildChartTheme()
-export const tooltipStyle = buildTooltipStyle()

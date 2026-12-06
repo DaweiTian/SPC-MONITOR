@@ -401,6 +401,11 @@ input[type="time"] {
   color: var(--sidebar-text-secondary);
 }
 
+/* navItemText 类名也命中 [class*="navItem"]，激活项需继承父级高亮色 */
+[data-theme="business"] [class*="navItemText"] {
+  color: inherit;
+}
+
 [data-theme="business"] [class*="navItem"]:hover {
   color: var(--sidebar-text);
   background: rgba(37, 99, 235, 0.16);

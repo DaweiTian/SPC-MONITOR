@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, constr
 from typing import Optional, Dict, Any
 
 
@@ -48,15 +48,20 @@ class InstrumentSwitchRequest(BaseModel):
         False,
         description="清除采集断点后按 init_limit 重新导入（UI 切换/重导时应为 true）",
     )
-    product_codes: Optional[list[str]] = Field(
+    product_codes: Optional[list[constr(max_length=256)]] = Field(
         None,
-        description="仅导入指定品项（品项名称）；为空表示不限制品项",
+        max_length=500,
+        description="仅导入指定品项（品项名称）；null 或 [] 均表示不限制品项",
     )
 
 
 class ReimportRequest(BaseModel):
     init_limit: int = Field(100, ge=0, le=10_000_000, description="重新导入的样本数上限；0 表示全部")
-    product_codes: Optional[list[str]] = Field(None, description="仅导入指定品项；为空表示不限制")
+    product_codes: Optional[list[constr(max_length=256)]] = Field(
+        None,
+        max_length=500,
+        description="仅导入指定品项；null 或 [] 均表示不限制品项",
+    )
 
 
 class UpdateConfigRequest(BaseModel):

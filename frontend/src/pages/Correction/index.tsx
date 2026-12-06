@@ -20,6 +20,7 @@ interface EditItem {
 
 const CorrectionPage: React.FC = () => {
   const [products, setProducts] = useState<ProductItem[]>([])
+  const [productsLoaded, setProductsLoaded] = useState(false)
   const [availableIndicators, setAvailableIndicators] = useState<Array<{ code: string; name: string }>>([])
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
   const [correctionValues, setCorrectionValues] = useState<Record<string, CorrectionData>>({})
@@ -80,6 +81,8 @@ const CorrectionPage: React.FC = () => {
         }
       } catch (e) {
         console.error('加载数据失败:', e)
+      } finally {
+        setProductsLoaded(true)
       }
     }
     fetchData()
@@ -258,7 +261,7 @@ const CorrectionPage: React.FC = () => {
 
       <div className={styles.card}>
         <div className={styles.cardBody}>
-          {products.length === 0 ? (
+          {!productsLoaded ? null : products.length === 0 ? (
             <EmptyState
               title="暂无可用品项"
               description="请先在配置管理启用品项"

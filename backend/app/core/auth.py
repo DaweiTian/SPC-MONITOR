@@ -24,9 +24,13 @@ SESSION_TOKEN_TTL_SECONDS = 12 * 3600
 _SESSION_PREFIX = "ft1sess."
 
 
+def _is_loopback_host(client_host: str) -> bool:
+    return client_host in ("127.0.0.1", "::1", "localhost")
+
+
 def _is_loopback(request: Request) -> bool:
     client_host = request.client.host if request.client else ""
-    return client_host in ("127.0.0.1", "::1", "localhost")
+    return _is_loopback_host(client_host)
 
 
 def _sign(shared_password: str, exp: int) -> str:
@@ -66,6 +70,22 @@ def _get_shared_password() -> str:
         return ""
 
 
+def is_authorized_api_key(api_key: str | None, client_host: str) -> bool:
+    """Three-tier API key check shared by REST and WebSocket.
+
+    - session token signed with shared password
+    - custom FT1_API_KEY (must not be the public default)
+    - default key only from loopback
+    """
+    if not api_key:
+        return False
+    if _is_valid_session_token(api_key, _get_shared_password()):
+        return True
+    if api_key == FT1_API_KEY and api_key != DEFAULT_API_KEY:
+        return True
+    return api_key == DEFAULT_API_KEY and _is_loopback_host(client_host)
+
+
 async def verify_api_key(request: Request, api_key: str = Security(api_key_header)) -> str:
     """Verify the X-API-Key header.
 
@@ -78,16 +98,11 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
             detail="Missing API key. Provide X-API-Key header.",
         )
 
-    shared_password = _get_shared_password()
-    if _is_valid_session_token(api_key, shared_password):
-        return api_key
-
-    if api_key == FT1_API_KEY and api_key != DEFAULT_API_KEY:
+    client_host = request.client.host if request.client else ""
+    if is_authorized_api_key(api_key, client_host):
         return api_key
 
     if api_key == DEFAULT_API_KEY:
-        if _is_loopback(request):
-            return api_key
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Default API key is not allowed from remote clients.",

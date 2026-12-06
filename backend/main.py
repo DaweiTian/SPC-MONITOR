@@ -146,6 +146,11 @@ async def enforce_local_only_modules(request: Request, call_next):
 # 初始化存储
 storage = OnlineStorage(db_path="data/monitor.db")
 storage.init_db()
+# 启动迁移：master 时代写在目标指标码下的预测行改写到 *_pred，释放 UNIQUE 键给实测
+try:
+    storage.migrate_legacy_predicted_rows()
+except Exception as e:
+    logger.error(f"历史预测行迁移失败（下次启动重试）: {e}")
 
 # 加载排除备注关键词（基准样等不参与SPC/过程能力计算）
 try:
@@ -208,6 +213,7 @@ def _run_cross_predictions(storage):
         predict_cross_indicator,
         predicted_indicator_code,
         predicted_indicator_name,
+        fetch_cooccurring_features,
     )
 
     predicted_records = []
@@ -226,52 +232,58 @@ def _run_cross_predictions(storage):
                 if not recent:
                     continue
 
-                latest = recent[0]
-                if latest.get("value") is None:
-                    continue
-
                 prediction_method = cfg.get("prediction_method", "random_forest")
-                protein_val = None
-                acidity_val = None
-                sample_time = latest.get("sample_time")
                 product_category = cfg.get("product_category", "")
-                product_name = latest.get("product_name", "")
 
-                if prediction_method == "random_forest":
-                    from backend.app.engine.predictor.cross_indicator import fetch_cooccurring_features
-                    features = fetch_cooccurring_features(
-                        storage, product_code,
-                        sample_id=latest.get("sample_id"),
-                        sample_time=sample_time,
-                    )
-                    protein_val = features["protein"]
-                    acidity_val = features["acidity"]
-                    if features["source"] == "missing":
-                        logger.info(f"M8数据缺失: {product_code} 蛋白质/酸度均无历史数据，使用模型默认值")
-
+                # 逐条取同批次特征（按 sample_id 缓存），单点失败只跳过当前条
+                feature_cache: dict = {}
+                logged_missing = False
                 for item in recent:
                     if item.get("value") is None:
                         continue
-                    result = predict_cross_indicator(
-                        item["value"], float(coefficient), source_code, target_code,
-                        prediction_method=prediction_method,
-                        product_category=product_category,
-                        product_name=item.get("product_name", product_name),
-                        protein=protein_val,
-                        acidity=acidity_val,
-                        sample_time=item.get("sample_time"),
-                    )
-                    predicted_records.append({
-                        "indicator_code": predicted_indicator_code(target_code),
-                        "indicator_name": predicted_indicator_name(target_code),
-                        "product_code": product_code,
-                        "product_name": item.get("product_name", product_name),
-                        "value": result["predicted_value"],
-                        "unit": result.get("target_unit", "g/100g"),
-                        "sample_time": item.get("sample_time", ""),
-                        "sample_id": item.get("sample_id"),
-                        "remark": item.get("remark"),
-                    })
+                    try:
+                        protein_val = None
+                        acidity_val = None
+                        sample_time = item.get("sample_time")
+                        if prediction_method == "random_forest":
+                            cache_key = item.get("sample_id") or sample_time
+                            features = feature_cache.get(cache_key)
+                            if features is None:
+                                features = fetch_cooccurring_features(
+                                    storage, product_code,
+                                    sample_id=item.get("sample_id"),
+                                    sample_time=sample_time,
+                                )
+                                feature_cache[cache_key] = features
+                            protein_val = features["protein"]
+                            acidity_val = features["acidity"]
+                            if features["source"] == "missing" and not logged_missing:
+                                logged_missing = True
+                                logger.info(f"M8数据缺失: {product_code} 蛋白质/酸度均无历史数据，使用模型默认值")
+
+                        result = predict_cross_indicator(
+                            item["value"], float(coefficient), source_code, target_code,
+                            prediction_method=prediction_method,
+                            product_category=product_category,
+                            product_name=item.get("product_name", ""),
+                            protein=protein_val,
+                            acidity=acidity_val,
+                            sample_time=item.get("sample_time"),
+                        )
+                        predicted_records.append({
+                            "indicator_code": predicted_indicator_code(target_code),
+                            "indicator_name": predicted_indicator_name(target_code),
+                            "product_code": product_code,
+                            "product_name": item.get("product_name", ""),
+                            "value": result["predicted_value"],
+                            "unit": result.get("target_unit", "g/100g"),
+                            "sample_time": item.get("sample_time", ""),
+                            "sample_id": item.get("sample_id"),
+                            "remark": item.get("remark"),
+                        })
+                    except Exception as e:
+                        logger.warning(f"交叉预测条目失败 {product_code}/{target_code}: {e}")
+                        continue
             except Exception as e:
                 logger.warning(f"交叉预测失败 {product_code}/{target_code}: {e}")
                 continue
@@ -490,6 +502,11 @@ def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint
                 with open(fta_config_file, "r", encoding="utf-8") as f:
                     fta_config = json.load(f)
 
+                # 仅在显式重导/切换时清断点（与 SQL Server/MDB 行为一致）
+                if reset_breakpoint:
+                    clear_breakpoint(get_conf_path("fta_breakpoint.json"))
+                    logger.info("已清除 FTA 采集断点，准备按 init_limit 重新导入")
+
                 new_collector = FTACollector.from_config(
                     db_config=fta_config,
                     storage=storage,
@@ -524,8 +541,10 @@ def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint
                 with open(mdb_config_file, "r", encoding="utf-8") as f:
                     mdb_config = json.load(f)
 
-                # Clear breakpoint file so first collect imports fresh data
-                clear_breakpoint(BREAKPOINT_FILE)
+                # 仅在显式重导/切换时清断点（与 SQL Server/FTA 行为一致）
+                if reset_breakpoint:
+                    clear_breakpoint(BREAKPOINT_FILE)
+                    logger.info("已清除 MDB 采集断点，准备按 init_limit 重新导入")
 
                 new_collector = MDBCollector.from_config(
                     config=mdb_config,

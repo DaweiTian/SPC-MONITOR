@@ -176,10 +176,20 @@ class MDBCollector(BaseCollector):
         return self._components_cache
     
     def _load_samples(self) -> List[Dict[str, Any]]:
-        """加载样本数据（带缓存）"""
+        """加载样本数据（带缓存，按采样时间升序，保证 [-init_limit:] 是最新 N 条）"""
         if self._samples_cache is not None:
             return self._samples_cache
-        self._samples_cache = self._parse_table_data(self.sample_table)
+        samples = self._parse_table_data(self.sample_table)
+
+        def _time_key(sample: Dict[str, Any]) -> datetime:
+            t = sample.get(self.time_column)
+            if isinstance(t, datetime):
+                return t
+            parsed = parse_datetime(str(t)) if t is not None else None
+            return parsed or datetime.min
+
+        samples.sort(key=_time_key)
+        self._samples_cache = samples
         return self._samples_cache
     
     def _load_predictions(self, sample_ids: Optional[set] = None) -> Dict[int, Dict[int, float]]:
@@ -377,31 +387,6 @@ class MDBCollector(BaseCollector):
                         'remark': remark,
                     }
                     records.append(record)
-            
-            # Limit records to init_limit, truncating at sample boundaries
-            # to avoid splitting a single sample's indicators across import/non-import
-            if not self._is_unlimited() and len(records) > self.init_limit:
-                records.sort(key=lambda r: r.get('sample_time', ''), reverse=True)
-                # Group by sample_time, keep complete samples up to init_limit
-                kept, count = [], 0
-                current_time, current_group = None, []
-                for r in records:
-                    t = r.get('sample_time', '')
-                    if t != current_time:
-                        if current_group and count + len(current_group) <= self.init_limit:
-                            kept.extend(current_group)
-                            count += len(current_group)
-                        elif current_group:
-                            break  # adding this sample would exceed limit
-                        current_time = t
-                        current_group = [r]
-                    else:
-                        current_group.append(r)
-                # Handle last group
-                if current_group and count + len(current_group) <= self.init_limit:
-                    kept.extend(current_group)
-                records = kept
-                logger.info(f"记录数超过 init_limit({self.init_limit})，按样本边界截取 {len(records)} 条")
 
             # Save records
             saved_count = 0

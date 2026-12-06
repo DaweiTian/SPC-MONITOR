@@ -1,4 +1,4 @@
-# Generate file manifest + incremental patch zip vs previous version
+﻿# Generate file manifest + incremental patch zip vs previous version
 # Usage: powershell -File scripts\make-patch.ps1 [-ProjectDir <root>] [-ServerBase http://host:port]
 # NOTE: This file MUST be saved as UTF-8 with BOM so Windows PowerShell 5.1 reads Chinese literals correctly.
 param(
@@ -96,7 +96,8 @@ if (Test-Path $srcExe) {
 $excludeName = @('db_config.json', 'mdb_config.json', 'fta_config.json', 'server_config.json',
     'spec_limits.json', 'excluded_remarks.json', 'product_categories.json', 'prediction_config.json',
     'product_indicators.json', 'product_status.json', 'alias_config.json', 'alert_rules.json',
-    'runtime_config.json', 'monitor_start.json', 'db_mapping.json', 'devices.json', 'ui_preferences.json')
+    'runtime_config.json', 'monitor_start.json', 'db_mapping.json', 'devices.json', 'ui_preferences.json',
+    'instrument_config.json', 'sqlserver_breakpoint.json', 'fta_breakpoint.json', 'mdb_breakpoint.json')
 $excludeDir = @('__pycache__', '.git', 'logs')
 # 运行时数据：不得进入清单/增量包（*.db 与日志）；data/frontend 等可发布资源仍纳入 patch
 $excludeExt = @('.db', '.db-journal', '.db-wal', '.db-shm', '.log')

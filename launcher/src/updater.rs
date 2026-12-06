@@ -132,17 +132,9 @@ fn is_protected_runtime_path(rel: &str) -> bool {
     if lower.contains("/logs/") || lower.starts_with("logs/") {
         return true;
     }
-    // 用户可写配置：规格限/排除备注/品项/预测/断点等，热更不得覆盖
+    // conf/ 下 .json 一律保护（规格限/排除备注/断点等现场可写）；包内默认仅用于全新安装
     if lower.contains("/conf/") || lower.starts_with("conf/") {
-        const KEEP_DEFAULTS: [&str; 4] = [
-            "product_categories.json",
-            "prediction_config.json",
-            "db_mapping.json",
-            "excluded_remarks.json",
-        ];
-        // 这些默认值文件也不覆盖（现场可能已改）；包内默认仅用于全新安装
         if lower.ends_with(".json") {
-            let _ = KEEP_DEFAULTS;
             return true;
         }
     }

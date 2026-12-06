@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { EChartsOption, DefaultLabelFormatterCallbackParams, MarkLineComponentOption } from 'echarts'
-import { buildChartTheme, buildTooltipStyle, chartTheme, chartsPalette, useChart } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartsPalette, useChart } from '../../components/Charts'
 import { useProducts, useIndicators, useAppMetadata } from '../../hooks'
 import EmptyState from '../../components/EmptyState'
 import { api } from '../../services'
@@ -10,12 +10,11 @@ import type { SPCData, EChartsParam } from '../../types'
 import styles from './SPC.module.css'
 import { useThemeToken } from '../../contexts/ThemeContext'
 
-const pal = chartsPalette()
-
 export const SPCPage: React.FC = () => {
   const themeToken = useThemeToken()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
   const [searchParams] = useSearchParams()
-  const { products } = useProducts()
+  const { products, loading: productsLoading } = useProducts()
   const { indicators } = useIndicators()
   const { productStatus, getIndicatorName, aliases, loading: metaLoading } = useAppMetadata()
   const [spcData, setSPCData] = useState<SPCData | null>(null)
@@ -272,7 +271,7 @@ export const SPCPage: React.FC = () => {
           const pt = data_points[idx]
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
-          const violation = pt?.is_violation ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 违规点</span>' : ''
+          const violation = pt?.is_violation ? `<br/><span style="color:${pal.danger};font-weight:bold">⚠ 违规点</span>` : ''
           const predInfo = (showPrediction && predValues[idx] != null)
             ? `<br/><span style="color:${pal.warning}">● ${escapeHtml(predLegend)}(${predData?.model_info?.method_label || ''}): <b>${predValues[idx]?.toFixed(4)}</b></span>`
             : ''
@@ -284,7 +283,7 @@ export const SPCPage: React.FC = () => {
         type: 'category',
         data: times,
         ...buildChartTheme().xAxis,
-        axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
+        axisLabel: { ...(buildChartTheme().xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
       yAxis: showPrediction && !predIsTarget
         ? [
@@ -355,7 +354,7 @@ export const SPCPage: React.FC = () => {
           const pt = data_points[idx]
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
-          const violation = mrValue > ucl ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 超出UCL</span>' : ''
+          const violation = mrValue > ucl ? `<br/><span style="color:${pal.danger};font-weight:bold">⚠ 超出UCL</span>` : ''
           return `<b>${escapeHtml(time)}</b>${sampleInfo}${remarkInfo}<br/>MR: <b>${escapeHtml(String(mrValue))}</b>${violation}`
         },
       },
@@ -364,7 +363,7 @@ export const SPCPage: React.FC = () => {
         type: 'category',
         data: times,
         ...buildChartTheme().xAxis,
-        axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
+        axisLabel: { ...(buildChartTheme().xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
       yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [{
@@ -442,7 +441,7 @@ export const SPCPage: React.FC = () => {
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
           const isViolation = violationSet.has(idx)
-          const violation = isViolation ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 越界点</span>' : ''
+          const violation = isViolation ? `<br/><span style="color:${pal.danger};font-weight:bold">⚠ 越界点</span>` : ''
           const uclVal = ucl[idx]?.toFixed(4) ?? '-'
           const lclVal = lcl[idx]?.toFixed(4) ?? '-'
           return `<b>${escapeHtml(pt?.time ?? '')}</b>${sampleInfo}${remarkInfo}<br/>EWMA: <b>${escapeHtml(String((p.value as number).toFixed(4)))}</b><br/>UCL: ${uclVal} / LCL: ${lclVal}${violation}`
@@ -453,7 +452,7 @@ export const SPCPage: React.FC = () => {
         type: 'category',
         data: times,
         ...buildChartTheme().xAxis,
-        axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
+        axisLabel: { ...(buildChartTheme().xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
       yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [
@@ -602,7 +601,7 @@ export const SPCPage: React.FC = () => {
         {loading && <span className={styles.loadingText}>加载中...</span>}
       </div>
 
-      {enabledProducts.length === 0 ? (
+      {productsLoading || metaLoading || !savedIndicatorsLoaded ? null : enabledProducts.length === 0 ? (
         <EmptyState
           title="暂无可用品项"
           description="请先在配置管理启用品项"

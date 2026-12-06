@@ -18,12 +18,16 @@ class BaseCollector(ABC):
         self.storage = storage
         # init_limit: 0/None 表示不限条数（全部导入）
         self.init_limit = init_limit
-        if import_product_codes:
-            self.import_product_codes: set[str] | None = {
-                str(c).strip() for c in import_product_codes if str(c).strip()
-            } or None
-        else:
+        if import_product_codes is None:
             self.import_product_codes = None
+        else:
+            codes = {str(c).strip() for c in import_product_codes if str(c).strip()}
+            if not codes:
+                # 语义保留：空列表/全空白等价于不限品项，但要显式告警
+                logger.warning("product_codes 为空或全空白，按未限制品项处理")
+                self.import_product_codes = None
+            else:
+                self.import_product_codes = codes
         self._correction_cache: Dict[str, Dict[str, float]] | None = None
         self._correction_mtime: float = 0
 

@@ -329,11 +329,14 @@ class SQLServerCollector(BaseCollector):
         columns = self._build_column_list()
         where_clause, params = self._build_where_clause()
 
+        # 增量批次先旧后新（ASC）+ 断点=本批 max，避免新增行数超 limit 时中间样本永久漏采；
+        # 初始导入仍取最新 N 行（DESC）
+        order_dir = "ASC" if self._last_collect_time else "DESC"
         sql = f"""
             SELECT {', '.join(columns)}
             FROM [{self.table_name}]
             {where_clause}
-            ORDER BY [{self.time_column}] DESC
+            ORDER BY [{self.time_column}] {order_dir}
         """
 
         records = []
@@ -449,7 +452,19 @@ class SQLServerCollector(BaseCollector):
                         'new_records': 0,
                         'timestamp': now.isoformat(),
                     }
-                ref_list = ",".join(str(int(r)) for r in selected_refs)
+                # 单个非数值 ProdNo 不允许搞挂整轮采集，跳过并告警
+                ref_values = []
+                for r in selected_refs:
+                    try:
+                        ref_values.append(str(int(r)))
+                    except (TypeError, ValueError):
+                        logger.warning(f"跳过非法 ProdNo: {r!r}")
+                if not ref_values:
+                    return {
+                        'new_records': 0,
+                        'timestamp': now.isoformat(),
+                    }
+                ref_list = ",".join(ref_values)
                 prod_cond = f"s0.[{self.product_ref_col}] IN ({ref_list})"
                 sample_where = f"{sample_where} AND {prod_cond}" if sample_where else f"WHERE {prod_cond}"
 
@@ -457,15 +472,20 @@ class SQLServerCollector(BaseCollector):
             # 每个样本在 Prediction 中有多组分行；若对 JOIN 结果 TOP 1000，
             # 可能只覆盖约 1000/组分数 个样本（例如每样本 250 组分 → 仅 4 个样本），
             # 导致「脂肪」等单指标只剩几条。先取最新 N 个样本，再展开组分。
+            # 增量批次改为先旧后新（ASC）+ 断点=本批 max，避免新增样本超 200 时中间样本永久漏采。
+            # （子查询无 TOP 时不能带 ORDER BY，T-SQL 限制）
             if self._last_collect_time:
                 top_clause = "TOP 200"
                 top_n = 200
+                inner_order = f"ORDER BY s0.[{self.time_col}] ASC"
             elif self._is_unlimited():
                 top_clause = ""
                 top_n = "全部"
+                inner_order = ""
             else:
                 top_clause = f"TOP {int(self.init_limit)}"
                 top_n = int(self.init_limit)
+                inner_order = f"ORDER BY s0.[{self.time_col}] DESC"
             sql = f"""
                 SELECT
                     s.[SampNo],
@@ -484,7 +504,7 @@ class SQLServerCollector(BaseCollector):
                         s0.[Remark]
                     FROM [{self.sample_table}] s0
                     {sample_where}
-                    ORDER BY s0.[{self.time_col}] DESC
+                    {inner_order}
                 ) s
                 INNER JOIN [{self.prediction_table}] p ON s.[SampNo] = p.[SampRef]
                 {join_where}

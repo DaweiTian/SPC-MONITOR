@@ -491,9 +491,11 @@ export const ConfigPage: React.FC = () => {
             .filter(c => c && !/zero|调零/i.test(c))
           setSelectedImportProducts(defaultSel.length ? defaultSel : list.map(p => p.code || p.name))
           const total = status.total_samples || 0
-          setImportAll(true)
-          setInitLimit(total > 0 ? total : 100)
+          // 默认自定义数量，避免误点全量导入
+          setImportAll(false)
+          setInitLimit(Math.min(100, total > 0 ? total : 100))
           setShowConfirmDialog(true)
+          setCollectResult(null)
           setSaveResult({ success: true, message: '配置已保存，请确认导入范围' })
         } else {
           if (existingCount > 0) {
@@ -523,7 +525,7 @@ export const ConfigPage: React.FC = () => {
   }
 
   const handleConfirmAndCollect = async () => {
-    if (selectedImportProducts.length === 0 && !importAll) {
+    if (selectedImportProducts.length === 0) {
       setCollectResult({ success: false, message: '请至少勾选一个品项' })
       return
     }
@@ -538,9 +540,7 @@ export const ConfigPage: React.FC = () => {
     try {
       // 用用户在确认框中选择的数量/品项重新切换采集器，并清除断点以便导入
       setCollectResult({ success: true, message: '正在按所选品项与数量初始化数据源...' })
-      const productCodes = importAll
-        ? selectedImportProducts
-        : selectedImportProducts
+      const productCodes = selectedImportProducts
       const reSwitch = await api.switchInstrument(
         currentInstrument,
         effectiveLimit > 0 ? effectiveLimit : 0,
@@ -2014,15 +2014,22 @@ export const ConfigPage: React.FC = () => {
               </div>
             </div>
 
+            {collectResult && (
+              <div className={`${styles.formMessage} ${collectResult.success ? styles.formMessageSuccess : styles.formMessageError}`} style={{ margin: '0 24px 12px' }}>
+                {collectResult.message}
+              </div>
+            )}
+
             <div className={styles.confirmFooter}>
-              <button 
+              <button
                 className={`${styles.btn} ${styles.btnSecondary}`}
                 onClick={handleCancelConfirm}
                 disabled={configLoading}
+                autoFocus
               >
                 取消
               </button>
-              <button 
+              <button
                 className={`${styles.btn} ${styles.btnPrimary}`}
                 onClick={handleConfirmAndCollect}
                 disabled={configLoading}

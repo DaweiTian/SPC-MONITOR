@@ -32,6 +32,9 @@ _USER_CONFIG_FILES = (
     "server_config.json",
     "devices.json",
     "ui_preferences.json",
+    "sqlserver_breakpoint.json",
+    "fta_breakpoint.json",
+    "mdb_breakpoint.json",
 )
 
 
@@ -104,7 +107,6 @@ def _migrate_user_configs() -> None:
     global _MIGRATED
     if _MIGRATED:
         return
-    _MIGRATED = True
     try:
         user_conf = get_user_conf_dir()
         for name in _USER_CONFIG_FILES:
@@ -113,7 +115,10 @@ def _migrate_user_configs() -> None:
                 continue
             src = _CONF_DIR / name
             if src.exists() and src.resolve() != dest.resolve():
-                shutil.copy2(src, dest)
+                tmp = dest.with_name(dest.name + ".tmp")
+                shutil.copy2(src, tmp)
+                os.replace(tmp, dest)
+        _MIGRATED = True
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(f"迁移用户配置失败: {e}")
@@ -123,8 +128,14 @@ def get_conf_path(filename: str) -> str:
     """返回用户配置路径（优先持久化目录）。供 open() 使用。"""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise ValueError(f"Invalid config filename: {filename}")
+    try:
+        user_conf = get_user_conf_dir()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"用户配置目录不可用，降级返回安装目录 conf: {e}")
+        return str(_CONF_DIR / filename)
     _migrate_user_configs()
-    return str(get_user_conf_dir() / filename)
+    return str(user_conf / filename)
 
 
 def get_default_conf_path(filename: str) -> str:

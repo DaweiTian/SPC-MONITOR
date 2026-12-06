@@ -56,9 +56,9 @@ interface FieldEdit {
 }
 
 export const DataPage: React.FC = () => {
-  const { products } = useProducts()
+  const { products, loading: productsLoading } = useProducts()
   const { indicators } = useIndicators()
-  const { aliases, productStatus, specLimits } = useAppMetadata()
+  const { aliases, productStatus, specLimits, loading: metaLoading } = useAppMetadata()
 
   const [savedQuery] = useState(loadQueryMemory)
   const [data, setData] = useState<MonitorData[]>([])
@@ -71,12 +71,13 @@ export const DataPage: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [voidConfirmId, setVoidConfirmId] = useState<number | null>(null)
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
+  const [savedIndicatorsLoaded, setSavedIndicatorsLoaded] = useState(false)
 
   // AbortController ref for cancelling in-flight requests
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    api.getSavedIndicators().then(setSavedIndicators).catch(() => {})
+    api.getSavedIndicators().then(d => { setSavedIndicators(d); setSavedIndicatorsLoaded(true) }).catch(() => setSavedIndicatorsLoaded(true))
   }, [])
 
   const [filter, setFilter] = useState(() => ({
@@ -380,7 +381,7 @@ export const DataPage: React.FC = () => {
           </div>
         </div>
 
-        {enabledProducts.length === 0 ? (
+        {productsLoading || metaLoading || !savedIndicatorsLoaded ? null : enabledProducts.length === 0 ? (
           <EmptyState
             title="暂无可用品项"
             description="请先在配置管理启用品项"

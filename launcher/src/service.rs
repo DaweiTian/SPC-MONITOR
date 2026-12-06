@@ -160,9 +160,14 @@ impl ServiceManager {
         None
     }
 
-    /// 从后端 conf/server_config.json 读取监听地址（默认 "127.0.0.1"）
+    /// 读取监听地址（默认 "127.0.0.1"）：优先持久化用户配置，再回落安装目录
     fn read_server_host(&self) -> String {
-        let config_path = if let Some(ref exe) = self.backend_exe {
+        let user_path = dirs::data_local_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("ft1-monitor")
+            .join("conf")
+            .join("server_config.json");
+        let install_path = if let Some(ref exe) = self.backend_exe {
             exe.parent()
                 .unwrap_or(std::path::Path::new("."))
                 .join("conf")
@@ -176,11 +181,16 @@ impl ServiceManager {
                 .join("conf")
                 .join("server_config.json")
         };
-        std::fs::read_to_string(&config_path)
-            .ok()
-            .and_then(|data| serde_json::from_str::<serde_json::Value>(&data).ok())
-            .and_then(|v| v.get("host").and_then(|h| h.as_str()).map(|s| s.to_string()))
-            .unwrap_or_else(|| "127.0.0.1".to_string())
+        for config_path in [user_path, install_path] {
+            if let Some(host) = std::fs::read_to_string(&config_path)
+                .ok()
+                .and_then(|data| serde_json::from_str::<serde_json::Value>(&data).ok())
+                .and_then(|v| v.get("host").and_then(|h| h.as_str()).map(|s| s.to_string()))
+            {
+                return host;
+            }
+        }
+        "127.0.0.1".to_string()
     }
 
     pub fn start_server(&self) -> Result<(), String> {

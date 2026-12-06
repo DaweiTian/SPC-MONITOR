@@ -3,15 +3,13 @@ import type { EChartsOption } from 'echarts'
 import { HeatmapChart } from 'echarts/charts'
 import { VisualMapComponent, TooltipComponent, GridComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
-import { buildChartTheme, buildTooltipStyle, chartTheme, chartsPalette, useChart } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartsPalette, useChart } from '../../components/Charts'
 import { api } from '../../services'
 import { useProducts, useIndicators, useAppMetadata } from '../../hooks'
 import EmptyState from '../../components/EmptyState'
 import type { Alert } from '../../types'
 import styles from './Prediction.module.css'
 import { useThemeToken } from '../../contexts/ThemeContext'
-
-const pal = chartsPalette()
 
 echarts.use([HeatmapChart, VisualMapComponent, TooltipComponent, GridComponent])
 
@@ -144,13 +142,6 @@ const IconTrend = () => (
 )
 
 // ====== Risk Level Helpers ======
-const RISK_COLORS: Record<string, string> = {
-  CRITICAL: pal.danger,
-  HIGH: '#f97316',
-  MEDIUM: pal.warning,
-  LOW: pal.success,
-}
-
 const RISK_LABELS: Record<string, string> = {
   CRITICAL: '极高风险',
   HIGH: '高风险',
@@ -180,14 +171,23 @@ const MODEL_LABELS: Record<string, string> = {
 // ====== Component ======
 export const PredictionPage: React.FC = () => {
   const themeToken = useThemeToken()
-  const { products } = useProducts()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
+  const riskColors = useMemo<Record<string, string>>(() => ({
+    CRITICAL: pal.danger,
+    HIGH: '#f97316',
+    MEDIUM: pal.warning,
+    LOW: pal.success,
+  }), [pal])
+  const { products, loading: productsLoading } = useProducts()
   const { indicators } = useIndicators()
   const { aliases, productStatus, specLimits: hookSpecLimits, getIndicatorName, loading: metaLoading } = useAppMetadata()
   const [initialized, setInitialized] = useState(false)
   const [product, setProduct] = useState('')
   const [indicator, setIndicator] = useState('')
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
+  const [savedIndicatorsLoaded, setSavedIndicatorsLoaded] = useState(false)
   const [dataCounts, setDataCounts] = useState<{ products: Record<string, number>; indicators: Record<string, number> }>({ products: {}, indicators: {} })
+  const [dataCountsLoaded, setDataCountsLoaded] = useState(false)
   const [model, setModel] = useState('auto')
   const [horizon, setHorizon] = useState('1h')
   const [loading, setLoading] = useState(false)
@@ -234,20 +234,28 @@ export const PredictionPage: React.FC = () => {
 
   // Load saved indicators, data counts, and prediction config
   useEffect(() => {
-    api.getSavedIndicators().then(setSavedIndicators).catch(() => {})
-    api.getRecentCounts(30).then(setDataCounts).catch(() => {})
+    api.getSavedIndicators().then(d => { setSavedIndicators(d); setSavedIndicatorsLoaded(true) }).catch(() => setSavedIndicatorsLoaded(true))
+    api.getRecentCounts(30).then(d => { setDataCounts(d); setDataCountsLoaded(true) }).catch(() => setDataCountsLoaded(true))
     api.getPredictionConfig().then(setPredictionConfig).catch(() => {})
   }, [])
 
-  // Filter out disabled products, products with all indicators unchecked, and products with insufficient data
-  const enabledProducts = useMemo(() =>
+  // Filter out disabled products and products with all indicators unchecked
+  const candidateProducts = useMemo(() =>
     products.filter(p =>
       productStatus[p.code] !== 'disabled' &&
-      !(Array.isArray(savedIndicators[p.code]) && savedIndicators[p.code].length === 0) &&
-      (dataCounts.products[p.code] ?? 0) >= 20
+      !(Array.isArray(savedIndicators[p.code]) && savedIndicators[p.code].length === 0)
     ),
-    [products, productStatus, dataCounts, savedIndicators]
+    [products, productStatus, savedIndicators]
   )
+
+  // Also require enough recent samples for prediction
+  const enabledProducts = useMemo(() =>
+    candidateProducts.filter(p => (dataCounts.products[p.code] ?? 0) >= 20),
+    [candidateProducts, dataCounts]
+  )
+
+  // 异步源未齐时 enabledProducts 会误空，不能当作「无可用」
+  const sourcesReady = !productsLoading && !metaLoading && savedIndicatorsLoaded && dataCountsLoaded
 
   // Filter indicators: only show those configured for the selected product
   const filteredIndicators = useMemo(() => {
@@ -601,15 +609,15 @@ export const PredictionPage: React.FC = () => {
       xAxis: {
         type: 'category' as const,
         data: shortNames,
-        ...(chartTheme.xAxis as object),
-        axisLabel: { ...((chartTheme.xAxis as Record<string, Record<string, unknown>>)?.axisLabel), rotate: 45, fontSize: 10 },
+        ...buildChartTheme().xAxis,
+        axisLabel: { ...((buildChartTheme().xAxis as Record<string, Record<string, unknown>>)?.axisLabel), rotate: 45, fontSize: 10 },
         splitArea: { show: true, areaStyle: { color: ['rgba(64,159,255,0.02)', 'rgba(64,159,255,0.04)'] } },
       },
       yAxis: {
         type: 'category' as const,
         data: shortNames,
-        ...(chartTheme.yAxis as object),
-        axisLabel: { ...((chartTheme.yAxis as Record<string, Record<string, unknown>>)?.axisLabel), fontSize: 10 },
+        ...buildChartTheme().yAxis,
+        axisLabel: { ...((buildChartTheme().yAxis as Record<string, Record<string, unknown>>)?.axisLabel), fontSize: 10 },
       },
       visualMap: {
         min: -1,
@@ -654,8 +662,8 @@ export const PredictionPage: React.FC = () => {
           const displayName = aliases.indicators[f.name] || f.name
           return displayName.length > 15 ? displayName.slice(0, 15) + '…' : displayName
         }),
-        ...(chartTheme.yAxis as object),
-        axisLabel: { ...((chartTheme.yAxis as Record<string, Record<string, unknown>>)?.axisLabel), fontSize: 11 },
+        ...buildChartTheme().yAxis,
+        axisLabel: { ...((buildChartTheme().yAxis as Record<string, Record<string, unknown>>)?.axisLabel), fontSize: 11 },
       },
       series: [{
         type: 'bar' as const,
@@ -740,7 +748,7 @@ export const PredictionPage: React.FC = () => {
   }, [result, riskAssessment])
 
   // ====== Task 4: Risk breach KPI helpers ======
-  const riskLevelColor = result?.risk ? (RISK_COLORS[result.risk.risk_level] || pal.success) : pal.success
+  const riskLevelColor = result?.risk ? (riskColors[result.risk.risk_level] || pal.success) : pal.success
   const breachProbDisplay = result?.risk ? `${(result.risk.breach_prob * 100).toFixed(1)}%` : '--'
   const breachTimeDisplay = result?.risk?.breach_time && typeof result.risk.breach_time === 'string'
     ? result.risk.breach_time.slice(5, 16)
@@ -790,11 +798,18 @@ export const PredictionPage: React.FC = () => {
         {loading && <span className={styles.filterStatus}>加载中...</span>}
       </div>
 
-      {enabledProducts.length === 0 ? (
-        <EmptyState
-          title="暂无可用品项"
-          description="请先在配置管理启用品项"
-        />
+      {!sourcesReady ? null : enabledProducts.length === 0 ? (
+        candidateProducts.length > 0 ? (
+          <EmptyState
+            title="数据不足，暂不支持预测"
+            description="品项近期样本不足 20 条，暂不支持预测分析"
+          />
+        ) : (
+          <EmptyState
+            title="暂无可用品项"
+            description="请先在配置管理启用品项"
+          />
+        )
       ) : !loading && !result ? (
         <EmptyState
           title={Object.values(predictionConfig[product] || {}).some(cfg => cfg.enabled) ? '暂无预测数据' : '未开启预测'}

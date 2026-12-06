@@ -12,8 +12,6 @@ import type { EChartsOption, DefaultLabelFormatterCallbackParams } from 'echarts
 import styles from './Alerts.module.css'
 import { useThemeToken } from '../../contexts/ThemeContext'
 
-const pal = chartsPalette()
-
 /* ---------- 工具函数 ---------- */
 function getLast7Days(): string[] {
   const days: string[] = []
@@ -77,6 +75,7 @@ const IconLink = () => (
 
 const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] }) {
   const themeToken = useThemeToken()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
   const days = getLast7Days()
 
   const { critical, warning, info } = useMemo(() => {
@@ -107,7 +106,7 @@ const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] 
         { name: '提示', type: 'bar', stack: 'total', data: info, itemStyle: { color: pal.info, borderRadius: [3, 3, 0, 0] }, barWidth: '40%' },
       ],
     }),
-    [days, critical, warning, info],
+    [days, critical, warning, info, pal],
   )
 
   const { containerRef, chartClassName } = useChart(option)
@@ -125,6 +124,7 @@ const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] 
 
 const PieChart = React.memo(function PieChart({ alerts, ruleMap }: { alerts: Alert[]; ruleMap: Record<string, AlertRule> }) {
   const themeToken = useThemeToken()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
   const distribution = useMemo(() => {
     const map: Record<string, number> = {}
     alerts.forEach((a) => {
@@ -161,7 +161,7 @@ const PieChart = React.memo(function PieChart({ alerts, ruleMap }: { alerts: Ale
         labelLine: { show: false }, data: distribution,
       }],
     }),
-    [distribution],
+    [distribution, pal],
   )
 
   const { containerRef, chartClassName } = useChart(option)

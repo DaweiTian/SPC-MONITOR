@@ -143,12 +143,12 @@ class FTACollector(BaseCollector):
             try:
                 cursor = conn.cursor()
 
-                # 查询新样本
+                # 查询新样本（条件作用在样本子查询上，保证 TOP N 按样本计数）
                 where = ""
                 params = ()
                 where_conds = []
                 if self._last_collect_time:
-                    where_conds.append("ee.AnalysisStartTime > %s")
+                    where_conds.append("ee0.AnalysisStartTime > %s")
                     params = (self._last_collect_time,)
                 if self.import_product_codes is not None:
                     codes = sorted(self.import_product_codes)
@@ -158,20 +158,26 @@ class FTACollector(BaseCollector):
                             'timestamp': now.isoformat(),
                         }
                     where_conds.append(
-                        f"RTRIM(LTRIM(ee.ProductSpecProfileName)) IN ({','.join(['%s'] * len(codes))})"
+                        f"RTRIM(LTRIM(ee0.ProductSpecProfileName)) IN ({','.join(['%s'] * len(codes))})"
                     )
                     params = params + tuple(codes)
                 if where_conds:
                     where = "WHERE " + " AND ".join(where_conds)
 
+                # 先取 TOP n 个样本(estimateEvent)再 JOIN 展开指标行；
+                # 增量批次先旧后新（ASC）+ 断点=本批 max，避免新增样本超限时中间样本永久漏采
+                # （子查询无 TOP 时不能带 ORDER BY，T-SQL 限制）
                 if self._last_collect_time:
                     top_clause = "TOP 200"
+                    inner_order = "ORDER BY ee0.AnalysisStartTime ASC"
                 elif self._is_unlimited():
                     top_clause = ""
+                    inner_order = ""
                 else:
                     top_clause = f"TOP {int(self.init_limit)}"
+                    inner_order = "ORDER BY ee0.AnalysisStartTime DESC"
                 sql = f"""
-                    SELECT {top_clause}
+                    SELECT
                         ee.EstimateEventID,
                         ee.AnalysisStartTime,
                         ee.ProductSpecProfileName,
@@ -181,9 +187,14 @@ class FTACollector(BaseCollector):
                         e.ReportedResult,
                         e.UnitTypeName,
                         ee.AnalysisComment
-                    FROM EstimateEvent ee
-                    INNER JOIN Estimate e ON ee.EstimateEventID = e.EstimateEventID
-                    {where}
+                    FROM (
+                        SELECT {top_clause} ee0.EstimateEventID
+                        FROM EstimateEvent ee0
+                        {where}
+                        {inner_order}
+                    ) sel
+                    INNER JOIN EstimateEvent ee ON ee.EstimateEventID = sel.EstimateEventID
+                    INNER JOIN Estimate e ON e.EstimateEventID = ee.EstimateEventID
                     ORDER BY ee.AnalysisStartTime DESC
                 """
 

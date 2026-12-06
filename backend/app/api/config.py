@@ -678,17 +678,15 @@ def switch_instrument(body: InstrumentSwitchRequest):
             reset_breakpoint=body.reset_breakpoint,
             product_codes=body.product_codes,
         )
-        
-        # Update instrument config
-        instrument_config["current_instrument"] = instrument_id
-        _save_json_config(INSTRUMENT_CONFIG_FILE, instrument_config)
-        
-        # Update source status from result
+
         if result.get("success"):
+            instrument_config["current_instrument"] = instrument_id
+            _save_json_config(INSTRUMENT_CONFIG_FILE, instrument_config)
+
             _source_status["source"] = result.get("source", "mock")
             _source_status["connected"] = result.get("connected", False)
             _source_status["instrument_type"] = instrument_id
-        
+
         return result
     except Exception as e:
         logger.error(f"切换仪器失败: {e}", exc_info=True)

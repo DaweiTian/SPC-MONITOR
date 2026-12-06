@@ -11,8 +11,6 @@ import type { CapabilityData, EChartsParam, MonitorData } from '../../types'
 import styles from './Capability.module.css'
 import { useThemeToken } from '../../contexts/ThemeContext'
 
-const pal = chartsPalette()
-
 /* ─────────── helpers ─────────── */
 
 function capLevel(v: number): 'good' | 'warning' | 'danger' {
@@ -106,14 +104,16 @@ const CAP_CARDS: CapCardInfo[] = [
 
 export const CapabilityPage: React.FC = () => {
   const themeToken = useThemeToken()
-  const { products } = useProducts()
+  const pal = useMemo(() => chartsPalette(), [themeToken])
+  const { products, loading: productsLoading } = useProducts()
   const { indicators } = useIndicators()
-  const { productStatus, specLimits: allSpecLimits, getIndicatorName, aliases } = useAppMetadata()
+  const { productStatus, specLimits: allSpecLimits, getIndicatorName, aliases, loading: metaLoading } = useAppMetadata()
   const [capabilityData, setCapabilityData] = useState<CapabilityData | null>(null)
   const [rawValues, setRawValues] = useState<number[]>([])
   const [loading, setLoading] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
+  const [savedIndicatorsLoaded, setSavedIndicatorsLoaded] = useState(false)
   const [filter, setFilter] = useState({
     product_code: '',
     indicator_code: 'fat',
@@ -127,7 +127,7 @@ export const CapabilityPage: React.FC = () => {
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    api.getSavedIndicators().then(setSavedIndicators).catch(() => {})
+    api.getSavedIndicators().then(d => { setSavedIndicators(d); setSavedIndicatorsLoaded(true) }).catch(() => setSavedIndicatorsLoaded(true))
   }, [])
 
   // Products with spec limits (at least one indicator has USL or LSL), enabled & has checked indicators
@@ -499,14 +499,14 @@ export const CapabilityPage: React.FC = () => {
         {loading && <span className={styles.loadingText}>加载中...</span>}
       </div>
 
-      {capableProducts.length === 0 ? (
+      {productsLoading || metaLoading || !savedIndicatorsLoaded ? null : capableProducts.length === 0 ? (
         <EmptyState
           title="暂无可分析品项"
           description="请先在配置管理中为该品项设置规格限 USL/LSL，并勾选监测指标"
         />
       ) : !result || rawValues.length === 0 ? (
         <EmptyState
-          title="暂无过程能力数据"
+          title={loading ? '正在加载过程能力数据' : '暂无过程能力数据'}
           description={loading ? '正在加载检测数据…' : '当前筛选条件下没有检测数据，请调整日期范围或等待采集'}
         />
       ) : !specLimits || (specLimits.usl == null && specLimits.lsl == null) ? (

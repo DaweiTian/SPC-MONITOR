@@ -29,24 +29,11 @@ async def broadcast_typed(msg_type: str, data: dict):
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     # Accept api_key from header (preferred) or query param (backward compat)
-    api_key = websocket.headers.get("x-api-key", websocket.query_params.get("api_key"))
-    from backend.app.core.auth import (
-        DEFAULT_API_KEY,
-        FT1_API_KEY,
-        _get_shared_password,
-        _is_loopback,
-        _is_valid_session_token,
-    )
-    shared_password = _get_shared_password()
-    valid = False
-    if api_key:
-        if _is_valid_session_token(api_key, shared_password):
-            valid = True
-        elif api_key == FT1_API_KEY:
-            valid = True
-        elif api_key == DEFAULT_API_KEY and _is_loopback(websocket):
-            valid = True
-    if not valid:
+    api_key = websocket.headers.get("x-api-key") or websocket.query_params.get("api_key")
+    from backend.app.core.auth import is_authorized_api_key
+
+    client_host = websocket.client.host if websocket.client else ""
+    if not is_authorized_api_key(api_key, client_host):
         await websocket.close(code=4001, reason="Invalid API key")
         return
     await websocket.accept()
