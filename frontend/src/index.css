@@ -61,6 +61,13 @@
   --code-bg-soft: rgba(26, 34, 52, 0.55);
   --code-text: #e2e8f0;
   --code-text-muted: #b6c2d4;
+
+  --toggle-btn-bg: linear-gradient(180deg, #1a2338 0%, #141c2e 100%);
+  --toggle-btn-border: rgba(0, 212, 255, 0.18);
+  --toggle-btn-color: var(--text-secondary);
+  --toggle-btn-shadow: 2px 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --toggle-btn-hover-bg: linear-gradient(180deg, #22304a 0%, #1a2740 100%);
+  --toggle-btn-hover-color: var(--accent-cyan);
 }
 
 /* ========== 清新风格 ========== */
@@ -122,6 +129,13 @@
   --code-bg-soft: #f3faf7;
   --code-text: #1f2d2a;
   --code-text-muted: #5b726c;
+
+  --toggle-btn-bg: linear-gradient(180deg, #ffffff 0%, #eef7f3 100%);
+  --toggle-btn-border: rgba(20, 120, 100, 0.18);
+  --toggle-btn-color: var(--text-secondary);
+  --toggle-btn-shadow: 2px 2px 8px rgba(30, 80, 70, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --toggle-btn-hover-bg: linear-gradient(180deg, #f7fffb 0%, #e5f4ee 100%);
+  --toggle-btn-hover-color: var(--accent-cyan);
 }
 
 /* ========== 商务正式风格 ========== */
@@ -183,6 +197,14 @@
   --code-bg-soft: #f7f9fc;
   --code-text: #172033;
   --code-text-muted: #5b677c;
+
+  /* 侧栏折叠钮：贴近侧栏但略亮，带实体质感 */
+  --toggle-btn-bg: linear-gradient(180deg, #2a3a5c 0%, #243352 55%, #20304c 100%);
+  --toggle-btn-border: rgba(147, 197, 253, 0.22);
+  --toggle-btn-color: #c7d5ea;
+  --toggle-btn-shadow: 2px 2px 8px rgba(10, 18, 36, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --toggle-btn-hover-bg: linear-gradient(180deg, #33486f 0%, #2a3d62 100%);
+  --toggle-btn-hover-color: #e8f0ff;
 }
 
 /* 商务主题侧栏文字适配深色侧栏 */
