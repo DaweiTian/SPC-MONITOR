@@ -199,7 +199,8 @@
 .formulaLabel { color: var(--text-secondary); }
 
 .formulaBox {
-  background: rgba(26,34,52,0.8);
+  background: var(--code-bg);
+  color: var(--code-text);
   border: 1px solid var(--border-color);
   border-left: 4px solid var(--accent-cyan);
   border-radius: 8px;
@@ -236,12 +237,12 @@
   font-size: 13px;
 }
 .table th {
-  background: rgba(26,34,52,0.8);
+  background: var(--code-bg);
   font-weight: 600;
   text-align: left;
   padding: 10px 12px;
   border-bottom: 2px solid var(--border-color);
-  color: var(--text-secondary);
+  color: var(--code-text);
 }
 .table td {
   padding: 8px 12px;
@@ -249,7 +250,7 @@
   color: var(--text-secondary);
 }
 .table tr:hover td {
-  background: rgba(26,34,52,0.5);
+  background: var(--code-bg-soft);
 }
 
 /* ── Charts ── */
@@ -261,11 +262,11 @@
   overflow: hidden;
 }
 .chartTitle {
-  background: rgba(26,34,52,0.8);
+  background: var(--code-bg);
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--code-text);
   border-bottom: 1px solid var(--border-color);
 }
 .chartBody {
@@ -285,6 +286,7 @@
   margin-bottom: 28px;
 }
 .conceptTitle {
+  color: var(--code-text);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -293,8 +295,7 @@
   margin-bottom: 12px;
   padding: 10px 16px;
   border-radius: 8px;
-  background: rgba(26,34,52,0.8);
-  color: var(--text-primary);
+  background: var(--code-bg);
 }
 .conceptTag {
   font-size: 11px;

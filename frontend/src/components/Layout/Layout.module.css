@@ -163,17 +163,45 @@
 .footerPoweredBy {
   display: flex;
   justify-content: center;
+  align-items: center;
+  min-height: 28px;
+  overflow: hidden;
 }
 
 .footerPoweredByImg {
-  height: 24px;
+  height: 22px;
   width: auto;
-  opacity: 0.55;
+  max-width: 100%;
+  object-fit: contain;
+  opacity: 0.75;
   transition: opacity 0.2s;
 }
 
 .footerPoweredByImg:hover {
-  opacity: 0.85;
+  opacity: 1;
+}
+
+/* 商务/清新：侧栏可能为深色，保证 logo 完整可见 */
+[data-theme="business"] .footerPoweredByImg,
+[data-theme="fresh"] .footerPoweredByImg {
+  opacity: 0.95;
+}
+
+[data-theme="business"] .footerPoweredByImg {
+  /* SVG 默认深蓝字在深蓝侧栏上不可见 → 提亮 */
+  filter: brightness(1.55) saturate(0.9);
+}
+
+[data-theme="business"] .footerVersionBadge {
+  color: rgba(147, 197, 253, 0.9);
+}
+
+[data-theme="business"] .footerStatus {
+  color: var(--sidebar-text-secondary, #a8b6cc);
+}
+
+[data-theme="business"] .footerStatusText {
+  color: var(--sidebar-text-secondary, #a8b6cc);
 }
 
 .footerStatus {

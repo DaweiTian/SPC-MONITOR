@@ -55,6 +55,12 @@
   --theme-radius-sm: 6px;
   --font-display: 'Orbitron', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-body: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+
+  /* 代码/公式块 */
+  --code-bg: rgba(26, 34, 52, 0.82);
+  --code-bg-soft: rgba(26, 34, 52, 0.55);
+  --code-text: #e2e8f0;
+  --code-text-muted: #b6c2d4;
 }
 
 /* ========== 清新风格 ========== */
@@ -112,6 +118,10 @@
   --theme-radius-sm: 8px;
   --font-display: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-body: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  --code-bg: #e8f5f0;
+  --code-bg-soft: #f3faf7;
+  --code-text: #1f2d2a;
+  --code-text-muted: #5b726c;
 }
 
 /* ========== 商务正式风格 ========== */
@@ -169,6 +179,10 @@
   --theme-radius-sm: 4px;
   --font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-body: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --code-bg: #eef2f7;
+  --code-bg-soft: #f7f9fc;
+  --code-text: #172033;
+  --code-text-muted: #5b677c;
 }
 
 /* 商务主题侧栏文字适配深色侧栏 */
