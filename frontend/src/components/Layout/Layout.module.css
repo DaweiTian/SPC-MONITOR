@@ -612,9 +612,9 @@
   height: 44px;
   border-radius: 0 6px 6px 0;
   background: var(--bg-card);
-  border: 1px solid rgba(64, 159, 255, 0.15);
+  border: 1px solid var(--border-color);
   border-left: none;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -625,21 +625,22 @@
   padding: 0;
   outline: none;
   transition: all 0.2s ease;
-  box-shadow: 2px 1px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-card);
 }
 
 .sidebarToggleBtn:hover {
   color: var(--accent-cyan);
-  border-color: rgba(0, 212, 255, 0.35);
+  border-color: var(--input-border-hover);
   border-left: none;
-  background: #1a2332;
-  box-shadow: 0 0 10px rgba(0, 212, 255, 0.2), 2px 1px 6px rgba(0, 0, 0, 0.35);
+  background: var(--bg-card-hover);
+  box-shadow: var(--glow-cyan), 2px 1px 6px rgba(0, 0, 0, 0.12);
 }
 
 .sidebarToggleBtn svg {
   width: 10px;
   height: 10px;
   flex-shrink: 0;
+  stroke: currentColor;
 }
 
 /* ========== 动画 ========== */

@@ -6,6 +6,34 @@ import type { MonitorData } from '../../types'
 import styles from './Data.module.css'
 
 const PAGE_SIZE = 20
+const QUERY_KEY = 'ft1_data_query'
+
+interface QueryMemory {
+  filter: { product_code: string; indicator_code: string; date_from: string; date_to: string }
+  page: number
+  hasSearched: boolean
+}
+
+function loadQueryMemory(): QueryMemory | null {
+  try {
+    const raw = sessionStorage.getItem(QUERY_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<QueryMemory>
+    if (!parsed?.filter) return null
+    return {
+      filter: {
+        product_code: parsed.filter.product_code ?? '',
+        indicator_code: parsed.filter.indicator_code ?? '',
+        date_from: parsed.filter.date_from ?? '',
+        date_to: parsed.filter.date_to ?? '',
+      },
+      page: parsed.page && parsed.page >= 1 ? Math.floor(parsed.page) : 1,
+      hasSearched: !!parsed.hasSearched,
+    }
+  } catch {
+    return null
+  }
+}
 
 function formatCorrection(correction?: number): string {
   if (!correction) return '0'
@@ -32,11 +60,12 @@ export const DataPage: React.FC = () => {
   const { indicators } = useIndicators()
   const { aliases, productStatus, specLimits } = useAppMetadata()
 
+  const [savedQuery] = useState(loadQueryMemory)
   const [data, setData] = useState<MonitorData[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
-  const [hasSearched, setHasSearched] = useState(false)
-  const [page, setPage] = useState(1)
+  const [hasSearched, setHasSearched] = useState(savedQuery?.hasSearched ?? false)
+  const [page, setPage] = useState(savedQuery?.page ?? 1)
   const [correctionEdit, setCorrectionEdit] = useState<CorrectionEdit | null>(null)
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null)
   const [saving, setSaving] = useState(false)
@@ -50,12 +79,22 @@ export const DataPage: React.FC = () => {
     api.getSavedIndicators().then(setSavedIndicators).catch(() => {})
   }, [])
 
-  const [filter, setFilter] = useState({
-    product_code: '',
-    indicator_code: '',
-    date_from: '',
-    date_to: '',
-  })
+  const [filter, setFilter] = useState(() => ({
+    product_code: savedQuery?.filter.product_code ?? '',
+    indicator_code: savedQuery?.filter.indicator_code ?? '',
+    date_from: savedQuery?.filter.date_from ?? '',
+    date_to: savedQuery?.filter.date_to ?? '',
+  }))
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(QUERY_KEY, JSON.stringify({
+        filter,
+        page,
+        hasSearched,
+      }))
+    } catch { /* ignore */ }
+  }, [filter, page, hasSearched])
 
   const enabledProducts = useMemo(
     () => products.filter(p =>
@@ -111,7 +150,12 @@ export const DataPage: React.FC = () => {
     }
   }, [filter.product_code, filter.indicator_code, filter.date_from, filter.date_to, page])
 
+  const restoredRef = useRef(false)
   useEffect(() => {
+    if (!restoredRef.current) {
+      restoredRef.current = true
+      return
+    }
     if (!hasSearched) return
     setPage(1)
   }, [filter.product_code, filter.indicator_code, filter.date_from, filter.date_to])

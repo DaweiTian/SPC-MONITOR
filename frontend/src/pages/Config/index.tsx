@@ -1820,7 +1820,7 @@ export const ConfigPage: React.FC = () => {
               {localDataCount > 0 && (
                 <div className={styles.confirmSection}>
                   <h4>数据保护提醒</h4>
-                  <p style={{ color: '#f59e0b', fontSize: 13, lineHeight: 1.7 }}>
+                  <p style={{ color: 'var(--accent-orange)', fontSize: 13, lineHeight: 1.7 }}>
                     本地已有 <strong>{localDataCount}</strong> 条采集数据。本次导入不会删除已有数据，
                     重复记录会自动跳过。请确认导入范围后继续。
                   </p>
@@ -1878,13 +1878,13 @@ export const ConfigPage: React.FC = () => {
                       max={initStatus.total_samples || 999999}
                       value={initLimit}
                       onChange={e => setInitLimit(Math.max(1, Math.min(initStatus.total_samples || 999999, Number(e.target.value) || 1)))}
-                      style={{ width: 80, textAlign: 'center', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#e2e8f0', padding: '4px 8px' }}
+                      style={{ width: 80, textAlign: 'center', background: 'var(--input-bg)', border: '1px solid var(--input-border)', borderRadius: 6, color: 'var(--text-primary)', padding: '4px 8px' }}
                       aria-label="导入数量"
                     />
-                    <span style={{ color: '#8b95a7', fontSize: 12, minWidth: 90 }}>个样本</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: 12, minWidth: 90 }}>个样本</span>
                   </div>
                 )}
-                <p style={{ color: '#64748b', fontSize: 11, marginTop: 4 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 4 }}>
                   {importAll
                     ? `将导入识别到的全部 ${initStatus.total_samples} 个样本。数据量较大时导入时间会比较长，请耐心等待`
                     : initStatus.breakpoint
@@ -1896,7 +1896,7 @@ export const ConfigPage: React.FC = () => {
               {/* Product selection */}
               <div className={styles.confirmSection}>
                 <h4>选择导入品项</h4>
-                <p style={{ color: '#64748b', fontSize: 11, marginBottom: 8 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: 11, marginBottom: 8 }}>
                   勾选需要初始化导入的品项。建议排除调零（Zero Setting）等无效曲线，避免占用导入额度。
                 </p>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
@@ -1933,7 +1933,7 @@ export const ConfigPage: React.FC = () => {
                 <div style={{
                   maxHeight: 180,
                   overflow: 'auto',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  border: '1px solid var(--border-color)',
                   borderRadius: 8,
                   padding: 10,
                   display: 'grid',
@@ -1953,7 +1953,7 @@ export const ConfigPage: React.FC = () => {
                             alignItems: 'center',
                             gap: 8,
                             fontSize: 12,
-                            color: isZero ? '#f59e0b' : '#e2e8f0',
+                            color: isZero ? 'var(--accent-orange)' : 'var(--text-primary)',
                             cursor: 'pointer',
                             padding: '4px 6px',
                             borderRadius: 6,
@@ -1967,21 +1967,21 @@ export const ConfigPage: React.FC = () => {
                           />
                           <span style={{ flex: 1 }}>{p.name || code}</span>
                           {p.sample_count != null && (
-                            <span style={{ color: '#64748b' }}>{p.sample_count}</span>
+                            <span style={{ color: 'var(--text-muted)' }}>{p.sample_count}</span>
                           )}
                         </label>
                       )
                     })
                     : (
-                      <div style={{ color: '#64748b', fontSize: 12, gridColumn: '1 / -1' }}>
+                      <div style={{ color: 'var(--text-muted)', fontSize: 12, gridColumn: '1 / -1' }}>
                         未能识别品项清单，将按导入数量全量拉取。可先在数据源中确认 Product 表。
                       </div>
                     )}
                 </div>
-                <p style={{ color: '#64748b', fontSize: 11, marginTop: 6 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 6 }}>
                   已选 {selectedImportProducts.length} 个品项
                   {selectedImportProducts.some(c => /zero|调零/i.test(c)) && (
-                    <span style={{ color: '#f59e0b' }}>（含调零品项，可能占用导入额度）</span>
+                    <span style={{ color: 'var(--accent-orange)' }}>（含调零品项，可能占用导入额度）</span>
                   )}
                 </p>
               </div>
@@ -2038,7 +2038,7 @@ export const ConfigPage: React.FC = () => {
       {importing && (
         <div className={styles.confirmOverlay} style={{ zIndex: 10001 }}>
           <div style={{
-            background: 'rgba(10,14,26,0.95)',
+            background: 'var(--bg-card)',
             backdropFilter: 'blur(20px)',
             borderRadius: 16,
             padding: '40px 48px',
@@ -2047,28 +2047,28 @@ export const ConfigPage: React.FC = () => {
           }}>
             <div style={{
               width: 48, height: 48, margin: '0 auto 20px',
-              border: '3px solid rgba(0,212,255,0.15)',
-              borderTopColor: '#00d4ff',
+              border: '3px solid color-mix(in srgb, var(--accent-cyan) 15%, transparent)',
+              borderTopColor: 'var(--accent-cyan)',
               borderRadius: '50%',
               animation: 'spin 1s linear infinite',
             }} />
-            <div style={{ color: '#e2e8f0', fontSize: 16, fontWeight: 600, marginBottom: 8 }}>
+            <div style={{ color: 'var(--text-primary)', fontSize: 16, fontWeight: 600, marginBottom: 8 }}>
               正在导入数据...
             </div>
-            <div style={{ color: '#8b95a7', fontSize: 13, marginBottom: 16 }}>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 16 }}>
               {collectResult?.message || '准备中...'}
             </div>
             {/* Progress bar */}
-            <div style={{ width: '100%', height: 6, background: 'rgba(0,212,255,0.1)', borderRadius: 3, overflow: 'hidden', marginBottom: 12 }}>
+            <div style={{ width: '100%', height: 6, background: 'color-mix(in srgb, var(--accent-cyan) 12%, transparent)', borderRadius: 3, overflow: 'hidden', marginBottom: 12 }}>
               <div style={{
                 height: '100%',
                 width: importProgress.total > 0 ? `${Math.min(100, (importProgress.current / importProgress.total) * 100)}%` : '30%',
-                background: 'linear-gradient(90deg, #00d4ff, #0066ff)',
+                background: 'var(--gradient-cyan)',
                 borderRadius: 3,
                 transition: 'width 0.5s ease',
               }} />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', fontSize: 12 }}>
               <span>已导入: {importProgress.current} / {importProgress.total}</span>
               <span>耗时: {importProgress.elapsed}s</span>
             </div>
@@ -2085,7 +2085,7 @@ export const ConfigPage: React.FC = () => {
               <button className={styles.confirmClose} onClick={() => setDeleteConfirm({ show: false, productId: '' })}>×</button>
             </div>
             <div className={styles.confirmBody}>
-              <p style={{ color: '#e2e8f0' }}>确定要删除这个品项吗？</p>
+              <p style={{ color: 'var(--text-primary)' }}>确定要删除这个品项吗？</p>
             </div>
             <div className={styles.confirmFooter}>
               <button
@@ -2096,7 +2096,7 @@ export const ConfigPage: React.FC = () => {
               </button>
               <button
                 className={`${styles.btn} ${styles.btnPrimary}`}
-                style={{ background: '#ef4444' }}
+                style={{ background: 'var(--accent-red)' }}
                 onClick={confirmDeleteProduct}
               >
                 确认删除
@@ -2412,7 +2412,7 @@ export const ConfigPage: React.FC = () => {
                             </div>
                           )}
                           {selectedCategory && !M8_TRAINED_CATEGORIES.has(selectedCategory) && (
-                            <div style={{ marginTop: '4px', fontSize: '11px', color: '#f59e0b' }}>
+                            <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--accent-orange)' }}>
                               ⚠ 当前品项「{predictionCategories[selectedCategory]?.name || selectedCategory}」不在M8训练集内，预测精度可能较低，建议选择线性公式
                             </div>
                           )}

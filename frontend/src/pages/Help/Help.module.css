@@ -71,7 +71,7 @@
 
 .archFlowDesc {
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -170,7 +170,7 @@
 .rulesTable tbody td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border-color);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .rulesTable tbody tr:hover {
@@ -214,7 +214,7 @@
 }
 
 .contentScroll p {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   margin-bottom: 16px;
 }
 
@@ -323,4 +323,25 @@
   background: rgba(0, 212, 255, 0.08);
   color: var(--accent-cyan);
   font-weight: 500;
+}
+
+
+/* light theme help contrast */
+[data-theme="fresh"] .sidebarItem,
+[data-theme="business"] .sidebarItem {
+  color: var(--text-secondary);
+}
+[data-theme="fresh"] .sidebarItem:hover,
+[data-theme="business"] .sidebarItem:hover,
+[data-theme="fresh"] .sidebarItemActive,
+[data-theme="business"] .sidebarItemActive {
+  color: var(--accent-cyan);
+}
+[data-theme="fresh"] .tocCard:hover,
+[data-theme="business"] .tocCard:hover {
+  color: var(--text-primary);
+}
+[data-theme="fresh"] .tab:hover,
+[data-theme="business"] .tab:hover {
+  color: var(--text-primary);
 }

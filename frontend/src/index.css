@@ -380,10 +380,22 @@ input[type="time"] {
   color: var(--sidebar-text-muted);
 }
 
-[data-theme="business"] [class*="topbar"] {
+[data-theme="business"] .topbar,
+[data-theme="business"] [class*="Layout_topbar"],
+[data-theme="business"] header[class*="topbar"] {
   background: var(--bg-card);
   color: var(--text-primary);
   border-bottom: 1px solid var(--border-color);
+}
+
+/* 修正：不要给所有 topbar* 子元素加边框，否则文本下会像下划线 */
+[data-theme="business"] [class*="topbarTitle"],
+[data-theme="business"] [class*="topbarInfo"],
+[data-theme="business"] [class*="topbarClock"],
+[data-theme="business"] [class*="topbarStatus"],
+[data-theme="business"] [class*="topbarBtn"] {
+  border-bottom: none;
+  text-decoration: none;
 }
 
 /* 清新/商务：降低科幻光晕，卡片更柔和 */
@@ -403,5 +415,47 @@ input[type="time"] {
 [data-theme="fresh"] input[type="date"]::-webkit-calendar-picker-indicator:hover,
 [data-theme="business"] input[type="date"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
+}
+
+/* 日期控件主题化：避免突兀白底 */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--input-text);
+  border-radius: var(--theme-radius-sm);
+  padding: 7px 10px;
+  min-height: 34px;
+}
+
+input[type="date"]:hover,
+input[type="datetime-local"]:hover,
+input[type="time"]:hover {
+  border-color: var(--input-border-hover);
+}
+
+input[type="date"]:focus,
+input[type="datetime-local"]:focus,
+input[type="time"]:focus {
+  outline: none;
+  border-color: var(--input-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+  filter: none;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+[data-theme="sci-fi"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="sci-fi"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  opacity: 0.75;
 }
 

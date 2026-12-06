@@ -159,8 +159,9 @@ backend/conf/server_config.json
 backend/conf/devices.json
 backend/conf/fta_config.json
 
-# Data directory
-data/
+# Data directory (repo root only — do not ignore frontend/src/pages/Data)
+/data/
+/data/monitor.db
 
 # Build tools (NSIS zip)
 launcher/tools/*.zip
@@ -195,7 +196,7 @@ launcher/ft1-backend/
 
 # Rust build output
 launcher/target/
-data/monitor.db
+
 
 # Signing secrets — never commit
 keys/

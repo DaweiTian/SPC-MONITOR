@@ -530,8 +530,22 @@
   function handleOpacityChange(value) {
     var alpha = Math.max(0.1, Math.min(1.0, value / 100));
     if (opacityValue) opacityValue.textContent = value + '%';
-    document.body.style.background = 'rgba(10, 14, 26,' + alpha + ')';
+    var theme = document.documentElement.getAttribute('data-widget-theme') || 'sci-fi';
+    var base = theme === 'fresh' ? '240, 247, 244' : theme === 'business' ? '244, 246, 249' : '10, 14, 26';
+    document.body.style.background = 'rgba(' + base + ',' + alpha + ')';
     try { localStorage.setItem('widget_opacity', value); } catch (e) {}
+  }
+
+  function applyWidgetTheme(theme) {
+    var t = (theme === 'fresh' || theme === 'business') ? theme : 'sci-fi';
+    document.documentElement.setAttribute('data-widget-theme', t);
+    try { localStorage.setItem('ft1_widget_theme', t); } catch (e) {}
+    var alpha = 0.88;
+    try {
+      var saved = localStorage.getItem('widget_opacity');
+      if (saved) alpha = Math.max(0.1, Math.min(1.0, parseInt(saved, 10) / 100));
+    } catch (e) {}
+    handleOpacityChange(Math.round(alpha * 100));
   }
 
   async function setupEventListeners() {
@@ -596,6 +610,18 @@
       }
     } catch (e) {}
 
+    // Restore / listen widget theme
+    try {
+      applyWidgetTheme(localStorage.getItem('ft1_widget_theme'));
+    } catch (e) {}
+    window.addEventListener('storage', function (e) {
+      if (e && e.key === 'ft1_widget_theme') applyWidgetTheme(e.newValue);
+      if (e && e.key === 'widget_opacity' && opacitySlider) {
+        opacitySlider.value = e.newValue || '88';
+        handleOpacityChange(parseInt(e.newValue || '88', 10));
+      }
+    });
+
     // Pin toggle
     var btnPin = $('btnPin');
     var isPinned = true;
@@ -607,7 +633,7 @@
             var current = Window.getCurrent();
             isPinned = !isPinned;
             await current.setAlwaysOnTop(isPinned);
-            btnPin.style.color = isPinned ? '#00d4ff' : '#4a5568';
+            btnPin.style.color = isPinned ? 'var(--accent-cyan)' : 'var(--text-muted)';
             btnPin.title = isPinned ? '取消置顶' : '置顶';
           }
         } catch (e) { console.error('Failed to toggle always-on-top:', e); }

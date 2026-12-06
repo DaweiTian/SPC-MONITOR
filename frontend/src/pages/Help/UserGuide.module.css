@@ -22,7 +22,7 @@
 .sidebarTitle {
   font-size: 11px;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   padding: 0 16px 10px;
@@ -35,7 +35,7 @@
   text-align: left;
   padding: 7px 16px;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   background: transparent;
   border: none;
   border-left: 3px solid transparent;
@@ -47,7 +47,7 @@
   text-overflow: ellipsis;
 }
 .sidebarItem:hover {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   background: rgba(0,212,255,0.04);
 }
 .sidebarItemActive {
@@ -76,7 +76,7 @@
   margin-bottom: 6px;
 }
 .heroSub {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 14px;
 }
 .heroMeta {
@@ -92,7 +92,7 @@
 }
 .heroMetaLbl {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* ── Section Card ── */
@@ -129,7 +129,7 @@
   display: block;
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 .cardTag {
@@ -163,7 +163,7 @@
 .table td {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-color);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .table tr:hover td {
   background: rgba(26,34,52,0.5);
@@ -193,7 +193,7 @@
 }
 .stepBody {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .stepBody p {
   margin-bottom: 8px;
@@ -237,7 +237,7 @@
 }
 .bulletList li {
   padding: 3px 0;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -250,7 +250,7 @@
   padding: 12px 16px;
   margin: 14px 0;
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .tipBox::before {
   content: '💡 提示';
@@ -269,7 +269,7 @@
   padding: 12px 16px;
   margin: 14px 0;
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .noteBox::before {
   content: '📝 注意';
@@ -295,7 +295,7 @@
 
 /* ── Paragraph inside cards ── */
 .card p {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 13px;
   margin-bottom: 10px;
   line-height: 1.8;
@@ -308,4 +308,25 @@
   border-radius: 4px;
   font-size: 12px;
   color: var(--accent-cyan);
+}
+
+
+/* light theme help contrast */
+[data-theme="fresh"] .sidebarItem,
+[data-theme="business"] .sidebarItem {
+  color: var(--text-secondary);
+}
+[data-theme="fresh"] .sidebarItem:hover,
+[data-theme="business"] .sidebarItem:hover,
+[data-theme="fresh"] .sidebarItemActive,
+[data-theme="business"] .sidebarItemActive {
+  color: var(--accent-cyan);
+}
+[data-theme="fresh"] .tocCard:hover,
+[data-theme="business"] .tocCard:hover {
+  color: var(--text-primary);
+}
+[data-theme="fresh"] .tab:hover,
+[data-theme="business"] .tab:hover {
+  color: var(--text-primary);
 }

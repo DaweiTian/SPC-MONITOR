@@ -19,6 +19,7 @@ const DataPage = React.lazy(() => import('./pages/Data'))
 const HelpPage = React.lazy(() => import('./pages/Help'))
 const PredictionPage = React.lazy(() => import('./pages/Prediction'))
 const NetworkSettingsPage = React.lazy(() => import('./pages/Settings'))
+const AppearancePage = React.lazy(() => import('./pages/Appearance'))
 const DevicesPage = React.lazy(() => import('./pages/Devices'))
 
 function ProtectedRoute({ children, moduleKey }: { children: React.ReactNode; moduleKey: string }) {
@@ -115,6 +116,7 @@ function AppContent() {
             <Route path="/alerts" element={<ErrorBoundary><AlertsPage /></ErrorBoundary>} />
             <Route path="/config" element={<ProtectedRoute moduleKey="config"><ErrorBoundary><ConfigPage /></ErrorBoundary></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute moduleKey="network"><ErrorBoundary><NetworkSettingsPage /></ErrorBoundary></ProtectedRoute>} />
+            <Route path="/appearance" element={<ErrorBoundary><AppearancePage /></ErrorBoundary>} />
             <Route path="/correction" element={<ProtectedRoute moduleKey="correction"><ErrorBoundary><CorrectionPage /></ErrorBoundary></ProtectedRoute>} />
             <Route path="/data" element={<ProtectedRoute moduleKey="data"><ErrorBoundary><DataPage /></ErrorBoundary></ProtectedRoute>} />
             <Route path="/help" element={<ErrorBoundary><HelpPage /></ErrorBoundary>} />
