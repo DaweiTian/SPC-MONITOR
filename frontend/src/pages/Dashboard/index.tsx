@@ -5,14 +5,18 @@ import { escapeHtml } from '../../utils/html'
 import { withRetry } from '../../utils/retry'
 import type { EChartsParam } from '../../types'
 import { api, websocketService } from '../../services'
-import { useChart, chartTheme, tooltipStyle } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartsPalette, useChart } from '../../components/Charts'
 import { useToast } from '../../components/Toast'
+import EmptyState from '../../components/EmptyState'
 import { handleAlertNotification, type AlertPayload } from '../../services/notifications'
 import { useAppContext } from '../../contexts/AppContext'
 import { useAppMetadata } from '../../hooks'
 import { RULE_TYPE_CN } from '../../constants/alertRules'
 import type { DashboardData, SchedulerStatus, Product, Indicator, MonitorData, CapabilityData } from '../../types'
 import styles from './Dashboard.module.css'
+import { useThemeToken } from '../../contexts/ThemeContext'
+
+const pal = chartsPalette()
 
 /* ────────── 品项模式 ────────── */
 type ProductMode = 'auto' | 'manual'
@@ -68,6 +72,7 @@ function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T 
  *  Dashboard Page
  * ================================================================ */
 export const Dashboard: React.FC = () => {
+  const themeToken = useThemeToken()
   /* ── 全局状态 ── */
   const { setCurrentProduct, setCollectionFrequency } = useAppContext()
   const { aliases, productStatus, specLimits: allSpecLimits, loading: metaLoading } = useAppMetadata()
@@ -182,12 +187,28 @@ export const Dashboard: React.FC = () => {
 
   const fetchMeta = useCallback(async () => {
     try {
-      const [p, i] = await withRetry(() => Promise.all([
+      const [p, i, predCfg] = await withRetry(() => Promise.all([
         api.getProducts(),
         api.getIndicators(),
+        api.getPredictionConfig().catch(() => ({} as Record<string, Record<string, { enabled?: boolean }>>)),
       ]))
       setProducts(p.products)
-      setIndicators(i.indicators)
+      const base = i.indicators || []
+      const extra: typeof base = []
+      const seen = new Set(base.map(x => x.code))
+      for (const targets of Object.values(predCfg || {})) {
+        for (const [target, cfg] of Object.entries(targets || {})) {
+          if (!cfg?.enabled) continue
+          const code = `${target}_pred`
+          if (seen.has(code)) continue
+          seen.add(code)
+          extra.push({
+            code,
+            name: target === 'saturated_fat' ? '饱和脂肪（预测）' : `${target}（预测）`,
+          })
+        }
+      }
+      setIndicators(extra.length ? [...base, ...extra] : base)
     } catch (e) {
       console.error('获取元数据失败:', e)
     }
@@ -476,15 +497,15 @@ export const Dashboard: React.FC = () => {
     if (usl !== null) {
       markLineData.push({
         yAxis: usl,
-        lineStyle: { color: '#ef4444', type: 'dashed', width: 1 },
-        label: { formatter: `USL=${usl}`, color: '#ef4444', fontSize: 10, position: 'end' },
+        lineStyle: { color: pal.danger, type: 'dashed', width: 1 },
+        label: { formatter: `USL=${usl}`, color: pal.danger, fontSize: 10, position: 'end' },
       })
     }
     if (lsl !== null) {
       markLineData.push({
         yAxis: lsl,
-        lineStyle: { color: '#ef4444', type: 'dashed', width: 1 },
-        label: { formatter: `LSL=${lsl}`, color: '#ef4444', fontSize: 10, position: 'end' },
+        lineStyle: { color: pal.danger, type: 'dashed', width: 1 },
+        label: { formatter: `LSL=${lsl}`, color: pal.danger, fontSize: 10, position: 'end' },
       })
     }
 
@@ -497,10 +518,10 @@ export const Dashboard: React.FC = () => {
     }
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis' as const,
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
           const idx = p.dataIndex
@@ -508,7 +529,7 @@ export const Dashboard: React.FC = () => {
           const sampleInfo = d?.sample_id ? `<br/>样品编码: ${escapeHtml(d.sample_id)}` : ''
           const remarkInfo = d?.remark ? `<br/>备注: ${escapeHtml(d.remark)}` : ''
           const predInfo = (showPrediction && predValues[idx] != null)
-            ? `<br/><span style="color:#f59e0b">● ${predData?.model_info?.target_name || '预测'}(${predData?.model_info?.method_label || ''}): <b>${predValues[idx]?.toFixed(4)}</b></span>`
+            ? `<br/><span style="color:${pal.warning}">● ${predData?.model_info?.target_name || '预测'}(${predData?.model_info?.method_label || ''}): <b>${predValues[idx]?.toFixed(4)}</b></span>`
             : ''
           return `<b>${escapeHtml(d?.sample_time ? new Date(d.sample_time).toLocaleString('zh-CN') : '')}</b>${sampleInfo}${remarkInfo}<br/>${escapeHtml(currentIndicator.name)}: <b>${escapeHtml(String(p.value))}</b>${predInfo}`
         },
@@ -523,18 +544,18 @@ export const Dashboard: React.FC = () => {
       xAxis: {
         type: 'category',
         data: times,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
       },
       yAxis: showPrediction
         ? [
-            { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+            { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
             {
               type: 'value' as const, position: 'right' as const, splitLine: { show: false },
-              axisLabel: { color: '#f59e0b', fontSize: 10 },
-              axisLine: { show: true, lineStyle: { color: '#f59e0b' } },
+              axisLabel: { color: pal.warning, fontSize: 10 },
+              axisLine: { show: true, lineStyle: { color: pal.warning } },
             },
           ]
-        : { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+        : { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [
         {
           name: currentIndicator.name,
@@ -543,8 +564,8 @@ export const Dashboard: React.FC = () => {
           symbol: 'circle',
           symbolSize: 5,
           data: values,
-          lineStyle: { color: '#00d4ff', width: 2 },
-          itemStyle: { color: '#00d4ff', borderColor: '#0a0e1a', borderWidth: 1 },
+          lineStyle: { color: pal.primary, width: 2 },
+          itemStyle: { color: pal.primary, borderColor: '#0a0e1a', borderWidth: 1 },
           areaStyle: {
             color: {
               type: 'linear',
@@ -574,13 +595,13 @@ export const Dashboard: React.FC = () => {
           symbol: 'emptyCircle' as const,
           symbolSize: 5,
           data: predValues,
-          lineStyle: { color: '#f59e0b', width: 2, type: 'dashed' as const },
-          itemStyle: { color: '#f59e0b' },
+          lineStyle: { color: pal.warning, width: 2, type: 'dashed' as const },
+          itemStyle: { color: pal.warning },
           connectNulls: true,
         }] : []),
       ],
     }
-  }, [recentData, currentIndicator, currentProduct, allSpecLimits, predData])
+  }, [recentData, currentIndicator, currentProduct, allSpecLimits, predData, themeToken])
 
   const { containerRef, chartClassName } = useChart(chartOption)
 
@@ -613,6 +634,13 @@ export const Dashboard: React.FC = () => {
    * ================================================================ */
   return (
     <div>
+      {enabledProducts.length === 0 ? (
+        <EmptyState
+          title="暂无可用品项"
+          description="请先在配置管理启用品项"
+        />
+      ) : (
+      <>
       {/* ─── KPI 卡片 ─── */}
       <div className={styles.kpiGrid} aria-label="关键绩效指标">
         {/* 今日检测 */}
@@ -976,6 +1004,8 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }

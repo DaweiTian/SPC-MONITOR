@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { api } from '../../services'
+import EmptyState from '../../components/EmptyState'
 import styles from './Correction.module.css'
 
 interface ProductItem {
@@ -257,6 +258,18 @@ const CorrectionPage: React.FC = () => {
 
       <div className={styles.card}>
         <div className={styles.cardBody}>
+          {products.length === 0 ? (
+            <EmptyState
+              title="暂无可用品项"
+              description="请先在配置管理启用品项"
+            />
+          ) : filteredProducts.length === 0 ? (
+            <EmptyState
+              compact
+              title="无匹配品项"
+              description="请调整搜索关键词或修正状态筛选"
+            />
+          ) : (
           <table className={styles.table}>
             <thead>
               <tr>
@@ -286,6 +299,7 @@ const CorrectionPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+          )}
 
           {saveResult && (
             <div className={`${styles.formMessage} ${saveResult.success ? styles.formMessageSuccess : styles.formMessageError}`} style={{ marginTop: '12px' }}>

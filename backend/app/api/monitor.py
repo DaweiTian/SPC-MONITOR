@@ -230,9 +230,29 @@ def snapshot_product_indicators():
 
 @router.get("/products/saved-indicators")
 def get_saved_indicators():
-    """读取已保存的品项指标配置"""
-    from backend.app.api.config import _load_json_config
-    return _load_json_config(get_conf_path("product_indicators.json"), {})
+    """读取已保存的品项指标配置（非空列表附带已启用的预测指标，便于独立展示）"""
+    from backend.app.api.config import _load_json_config, PREDICTION_CONFIG_FILE
+    from backend.app.engine.predictor.cross_indicator import predicted_indicator_code
+    mapping = _load_json_config(get_conf_path("product_indicators.json"), {})
+    if not isinstance(mapping, dict):
+        return {}
+    pred_cfg = _load_json_config(PREDICTION_CONFIG_FILE, {}) or {}
+    result = {}
+    for product, codes in mapping.items():
+        if not isinstance(codes, list):
+            result[product] = codes
+            continue
+        result[product] = codes
+        if not codes:
+            continue
+        targets = pred_cfg.get(product) or {}
+        for t, cfg in targets.items():
+            if not isinstance(cfg, dict) or not cfg.get("enabled"):
+                continue
+            code = predicted_indicator_code(t)
+            if code not in codes:
+                result[product] = result[product] + [code]
+    return result
 
 @router.put("/products/saved-indicators/{product_code}")
 def update_saved_indicators(product_code: str, body: dict):

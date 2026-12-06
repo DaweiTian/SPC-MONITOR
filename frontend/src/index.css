@@ -25,6 +25,156 @@
   --glow-green: 0 0 20px rgba(16, 185, 129, 0.3);
   --glow-orange: 0 0 20px rgba(245, 158, 11, 0.3);
   --glow-red: 0 0 20px rgba(239, 68, 68, 0.3);
+
+  /* 表单控件 / 筛选区 */
+  --input-bg: rgba(15, 20, 32, 0.85);
+  --input-border: rgba(64, 159, 255, 0.18);
+  --input-border-hover: rgba(0, 212, 255, 0.4);
+  --input-border-focus: rgba(0, 212, 255, 0.65);
+  --input-text: #e2e8f0;
+  --input-placeholder: #4a5568;
+  --select-bg: #0f1420;
+  --select-option-bg: #141a2e;
+  --scrollbar-thumb: rgba(0, 212, 255, 0.2);
+  --scrollbar-thumb-hover: rgba(0, 212, 255, 0.4);
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --filter-bar-bg: linear-gradient(180deg, rgba(20, 26, 46, 0.92) 0%, rgba(15, 20, 32, 0.88) 100%);
+  --chart-axis: #8b95a7;
+  --chart-split: rgba(64, 159, 255, 0.12);
+  --chart-tooltip-bg: rgba(20, 26, 46, 0.95);
+  --chart-tooltip-border: rgba(0, 212, 255, 0.25);
+  --chart-1: #00d4ff;
+  --chart-2: #8b5cf6;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #3b82f6;
+  --chart-warn: #f59e0b;
+  --chart-danger: #ef4444;
+  --theme-radius: 10px;
+  --theme-radius-sm: 6px;
+  --font-display: 'Orbitron', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+}
+
+/* ========== 清新风格 ========== */
+[data-theme="fresh"] {
+  --bg-primary: #f0f7f4;
+  --bg-secondary: #e7f2ee;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f3faf7;
+  --bg-sidebar: #e8f5f0;
+  --border-color: rgba(20, 120, 100, 0.12);
+  --border-glow: rgba(34, 160, 130, 0.28);
+  --text-primary: #1f2d2a;
+  --text-secondary: #5b726c;
+  --text-muted: #8aa39c;
+  --accent-cyan: #14a085;
+  --accent-blue: #2f80ed;
+  --accent-purple: #7c5cfc;
+  --accent-green: #22a06b;
+  --accent-orange: #e8963c;
+  --accent-red: #e2554d;
+  --gradient-cyan: linear-gradient(135deg, #2bb89a 0%, #14a085 100%);
+  --gradient-purple: linear-gradient(135deg, #7c5cfc 0%, #4f8cff 100%);
+  --gradient-green: linear-gradient(135deg, #2fbf7b 0%, #14a085 100%);
+  --gradient-orange: linear-gradient(135deg, #f0a35a 0%, #e8963c 100%);
+  --gradient-red: linear-gradient(135deg, #f07167 0%, #e2554d 100%);
+  --glow-cyan: 0 8px 24px rgba(20, 160, 133, 0.18);
+  --glow-green: 0 8px 24px rgba(34, 160, 107, 0.18);
+  --glow-orange: 0 8px 24px rgba(232, 150, 60, 0.18);
+  --glow-red: 0 8px 24px rgba(226, 85, 77, 0.18);
+  --input-bg: #ffffff;
+  --input-border: rgba(20, 120, 100, 0.16);
+  --input-border-hover: rgba(20, 160, 133, 0.35);
+  --input-border-focus: rgba(20, 160, 133, 0.55);
+  --input-text: #1f2d2a;
+  --input-placeholder: #8aa39c;
+  --select-bg: #ffffff;
+  --select-option-bg: #ffffff;
+  --scrollbar-thumb: rgba(20, 160, 133, 0.22);
+  --scrollbar-thumb-hover: rgba(20, 160, 133, 0.4);
+  --shadow-card: 0 10px 28px rgba(30, 80, 70, 0.08);
+  --shadow-dialog: 0 18px 48px rgba(30, 80, 70, 0.16);
+  --filter-bar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 244, 0.94) 100%);
+  --chart-axis: #5b726c;
+  --chart-split: rgba(20, 120, 100, 0.12);
+  --chart-tooltip-bg: rgba(255, 255, 255, 0.96);
+  --chart-tooltip-border: rgba(20, 160, 133, 0.22);
+  --chart-1: #14a085;
+  --chart-2: #2f80ed;
+  --chart-3: #22a06b;
+  --chart-4: #e8963c;
+  --chart-5: #7c5cfc;
+  --chart-warn: #e8963c;
+  --chart-danger: #e2554d;
+  --theme-radius: 12px;
+  --theme-radius-sm: 8px;
+  --font-display: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+}
+
+/* ========== 商务正式风格 ========== */
+[data-theme="business"] {
+  --bg-primary: #f4f6f9;
+  --bg-secondary: #eaeef4;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f7f9fc;
+  --bg-sidebar: #1c2740;
+  --border-color: rgba(30, 50, 90, 0.12);
+  --border-glow: rgba(37, 99, 235, 0.28);
+  --text-primary: #172033;
+  --text-secondary: #5b677c;
+  --text-muted: #8b95a8;
+  --accent-cyan: #2563eb;
+  --accent-blue: #1d4ed8;
+  --accent-purple: #6d28d9;
+  --accent-green: #15803d;
+  --accent-orange: #c2410c;
+  --accent-red: #b91c1c;
+  --gradient-cyan: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  --gradient-purple: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+  --gradient-green: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  --gradient-orange: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+  --gradient-red: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  --glow-cyan: 0 8px 22px rgba(37, 99, 235, 0.16);
+  --glow-green: 0 8px 22px rgba(21, 128, 61, 0.16);
+  --glow-orange: 0 8px 22px rgba(194, 65, 12, 0.16);
+  --glow-red: 0 8px 22px rgba(185, 28, 28, 0.16);
+  --input-bg: #ffffff;
+  --input-border: rgba(30, 50, 90, 0.16);
+  --input-border-hover: rgba(37, 99, 235, 0.35);
+  --input-border-focus: rgba(37, 99, 235, 0.55);
+  --input-text: #172033;
+  --input-placeholder: #8b95a8;
+  --select-bg: #ffffff;
+  --select-option-bg: #ffffff;
+  --scrollbar-thumb: rgba(37, 99, 235, 0.22);
+  --scrollbar-thumb-hover: rgba(37, 99, 235, 0.4);
+  --shadow-card: 0 10px 28px rgba(23, 32, 51, 0.08);
+  --shadow-dialog: 0 18px 48px rgba(23, 32, 51, 0.18);
+  --filter-bar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 246, 249, 0.96) 100%);
+  --chart-axis: #5b677c;
+  --chart-split: rgba(30, 50, 90, 0.12);
+  --chart-tooltip-bg: rgba(255, 255, 255, 0.98);
+  --chart-tooltip-border: rgba(37, 99, 235, 0.18);
+  --chart-1: #2563eb;
+  --chart-2: #6d28d9;
+  --chart-3: #15803d;
+  --chart-4: #c2410c;
+  --chart-5: #0f766e;
+  --chart-warn: #c2410c;
+  --chart-danger: #b91c1c;
+  --theme-radius: 6px;
+  --theme-radius-sm: 4px;
+  --font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* 商务主题侧栏文字适配深色侧栏 */
+[data-theme="business"] .sidebar,
+[data-theme="business"] [class*="sidebar"] {
+  color: #e8eef8;
 }
 
 /* ========== 全局重置 ========== */
@@ -36,17 +186,17 @@
   scrollbar-color: transparent transparent;
 }
 
-*:hover { scrollbar-color: rgba(0, 212, 255, 0.2) transparent; }
+*:hover { scrollbar-color: var(--scrollbar-thumb) transparent; }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
-*:hover::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.2); }
-::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 255, 0.4); }
+*:hover::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
 
 /* ========== Body ========== */
 body {
-  font-family: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  font-family: var(--font-body);
   background: var(--bg-primary);
   color: var(--text-primary);
   overflow: hidden;
@@ -68,12 +218,93 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 212, 255, 0.2);
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 212, 255, 0.4);
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ========== 表单控件主题化 ========== */
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="search"],
+select,
+textarea {
+  font-family: var(--font-body);
+  color: var(--input-text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--theme-radius-sm);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+input[type="text"]:hover,
+input[type="number"]:hover,
+input[type="password"]:hover,
+input[type="date"]:hover,
+input[type="datetime-local"]:hover,
+input[type="time"]:hover,
+input[type="search"]:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--input-border-hover);
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="password"]:focus,
+input[type="date"]:focus,
+input[type="datetime-local"]:focus,
+input[type="time"]:focus,
+input[type="search"]:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--input-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-cyan) 18%, transparent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--input-placeholder);
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position: calc(100% - 16px) calc(50% + 1px), calc(100% - 11px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+
+select option {
+  background: var(--select-option-bg);
+  color: var(--input-text);
+}
+
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  color-scheme: light;
+}
+
+[data-theme="sci-fi"],
+:root {
+  color-scheme: dark;
+}
+
+[data-theme="fresh"],
+[data-theme="business"] {
+  color-scheme: light;
 }
 
 /* ========== 动画 ========== */
@@ -101,3 +332,76 @@ code {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* ========== 主题局部适配 ========== */
+/* 商务主题：侧栏保持深蓝，文字需用浅色 */
+[data-theme="business"] {
+  --sidebar-text: #e8eef8;
+  --sidebar-text-secondary: #a8b6cc;
+  --sidebar-text-muted: #7a89a0;
+}
+
+[data-theme="fresh"] {
+  --sidebar-text: var(--text-primary);
+  --sidebar-text-secondary: var(--text-secondary);
+  --sidebar-text-muted: var(--text-muted);
+}
+
+[data-theme="sci-fi"] {
+  --sidebar-text: var(--text-primary);
+  --sidebar-text-secondary: var(--text-secondary);
+  --sidebar-text-muted: var(--text-muted);
+}
+
+/* 覆盖侧栏内文字色（CSS Modules 类名动态，用属性选择器兜底） */
+[data-theme="business"] [class*="logoText"],
+[data-theme="business"] [class*="navItem"],
+[data-theme="business"] [class*="navGroupTitle"],
+[data-theme="business"] [class*="sidebar"] {
+  color: var(--sidebar-text);
+}
+
+[data-theme="business"] [class*="navItem"] {
+  color: var(--sidebar-text-secondary);
+}
+
+[data-theme="business"] [class*="navItem"]:hover {
+  color: var(--sidebar-text);
+  background: rgba(37, 99, 235, 0.16);
+}
+
+[data-theme="business"] [class*="navItemActive"] {
+  color: #93c5fd;
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.22) 0%, transparent 100%);
+}
+
+[data-theme="business"] [class*="navGroupTitle"],
+[data-theme="business"] [class*="logoSubTitle"] {
+  color: var(--sidebar-text-muted);
+}
+
+[data-theme="business"] [class*="topbar"] {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* 清新/商务：降低科幻光晕，卡片更柔和 */
+[data-theme="fresh"] [class*="logoIcon"],
+[data-theme="business"] [class*="logoIcon"] {
+  box-shadow: none;
+}
+
+/* date/select 日历与下拉在浅色主题下的清晰度 */
+[data-theme="fresh"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="business"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+[data-theme="fresh"] input[type="date"]::-webkit-calendar-picker-indicator:hover,
+[data-theme="business"] input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+

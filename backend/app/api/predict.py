@@ -1177,6 +1177,28 @@ def get_cross_indicator_prediction(
         latest_sample_id = d.get("sample_id")
         latest_remark = d.get("remark")
 
+    # 落库：预测序列保存为独立指标（saturated_fat_pred），可导出
+    if storage is not None and predicted_data:
+        from backend.app.engine.predictor.cross_indicator import (
+            predicted_indicator_code,
+            predicted_indicator_name,
+        )
+        try:
+            storage.save_predicted_data([
+                {
+                    "indicator_code": predicted_indicator_code(target),
+                    "indicator_name": predicted_indicator_name(target),
+                    "product_code": product,
+                    "product_name": source_data[0].get("product_name", "") if source_data else "",
+                    "value": p["value"],
+                    "unit": target_cfg.get("unit") or meta.get("unit", "") or "g/100g",
+                    "sample_time": p["sample_time"],
+                }
+                for p in predicted_data
+            ])
+        except Exception as e:
+            logger.warning(f"Failed to persist cross-indicator series: {e}")
+
     # 报警检查
     alert = None
     if target_cfg.get("alert_enabled", False) and latest_predicted is not None:

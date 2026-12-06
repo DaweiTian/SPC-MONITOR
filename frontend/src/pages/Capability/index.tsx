@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import type { EChartsOption, DefaultLabelFormatterCallbackParams } from 'echarts'
 import { api } from '../../services'
-import { useChart, chartTheme, tooltipStyle } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartsPalette, useChart } from '../../components/Charts'
 import { escapeHtml } from '../../utils/html'
 import { useProducts } from '../../hooks/useProducts'
 import { useIndicators } from '../../hooks/useIndicators'
 import { useAppMetadata } from '../../hooks'
+import EmptyState from '../../components/EmptyState'
 import type { CapabilityData, EChartsParam, MonitorData } from '../../types'
 import styles from './Capability.module.css'
+import { useThemeToken } from '../../contexts/ThemeContext'
+
+const pal = chartsPalette()
 
 /* ─────────── helpers ─────────── */
 
@@ -101,6 +105,7 @@ const CAP_CARDS: CapCardInfo[] = [
 /* ─────────── Component ─────────── */
 
 export const CapabilityPage: React.FC = () => {
+  const themeToken = useThemeToken()
   const { products } = useProducts()
   const { indicators } = useIndicators()
   const { productStatus, specLimits: allSpecLimits, getIndicatorName, aliases } = useAppMetadata()
@@ -241,10 +246,10 @@ export const CapabilityPage: React.FC = () => {
     )
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis' as const,
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
           const v = Array.isArray(p.value) ? p.value : [p.value]
@@ -262,14 +267,14 @@ export const CapabilityPage: React.FC = () => {
       grid: { left: 50, right: 40, top: 30, bottom: 30 },
       xAxis: {
         type: 'value' as const,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
         splitLine: { show: false },
         min: lo,
         max: hi,
       },
       yAxis: {
         type: 'value' as const,
-        ...chartTheme.yAxis,
+        ...buildChartTheme().yAxis,
         name: '频数',
         splitLine: { show: false },
       },
@@ -296,13 +301,13 @@ export const CapabilityPage: React.FC = () => {
             data: [
               ...(spec_limits.usl != null ? [{
                 xAxis: spec_limits.usl,
-                lineStyle: { color: '#ef4444', type: 'dotted' as const, width: 2 },
-                label: { formatter: `USL=${spec_limits.usl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' as const },
+                lineStyle: { color: pal.danger, type: 'dotted' as const, width: 2 },
+                label: { formatter: `USL=${spec_limits.usl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' as const },
               }] : []),
               ...(spec_limits.lsl != null ? [{
                 xAxis: spec_limits.lsl,
-                lineStyle: { color: '#ef4444', type: 'dotted' as const, width: 2 },
-                label: { formatter: `LSL=${spec_limits.lsl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' as const },
+                lineStyle: { color: pal.danger, type: 'dotted' as const, width: 2 },
+                label: { formatter: `LSL=${spec_limits.lsl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' as const },
               }] : []),
             ],
           },
@@ -313,12 +318,12 @@ export const CapabilityPage: React.FC = () => {
           smooth: true,
           symbol: 'none',
           data: normalCurve,
-          lineStyle: { color: '#8b5cf6', width: 2 },
-          itemStyle: { color: '#8b5cf6' },
+          lineStyle: { color: pal.secondary, width: 2 },
+          itemStyle: { color: pal.secondary },
         },
       ],
     }
-  }, [capabilityData, rawValues])
+  }, [capabilityData, rawValues, themeToken])
 
   const gaugeOption = useMemo<EChartsOption | null>(() => {
     if (!capabilityData) return null
@@ -339,17 +344,17 @@ export const CapabilityPage: React.FC = () => {
             lineStyle: {
               width: 12,
               color: [
-                [0.33, '#ef4444'],
-                [0.5, '#f59e0b'],
-                [0.67, '#10b981'],
-                [1, '#00d4ff'],
+                [0.33, pal.danger],
+                [0.5, pal.warning],
+                [0.67, pal.success],
+                [1, pal.primary],
               ],
             },
           },
           pointer: {
             width: 4,
             length: '60%',
-            itemStyle: { color: '#00d4ff' },
+            itemStyle: { color: pal.primary },
           },
           axisTick: {
             distance: -12,
@@ -371,7 +376,7 @@ export const CapabilityPage: React.FC = () => {
         },
       ],
     }
-  }, [capabilityData])
+  }, [capabilityData, themeToken])
 
   const cpkTrendOption = useMemo<EChartsOption | null>(() => {
     if (!capabilityData) return null
@@ -389,17 +394,17 @@ export const CapabilityPage: React.FC = () => {
     const dataMax = Math.max(...cpkData)
 
     return {
-      ...chartTheme,
-      tooltip: { trigger: 'axis' as const, ...tooltipStyle },
+      ...buildChartTheme(),
+      tooltip: { trigger: 'axis' as const, ...buildTooltipStyle() },
       grid: { left: 50, right: 50, top: 30, bottom: 30 },
       xAxis: {
         type: 'category' as const,
         data: dates,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
       },
       yAxis: {
         type: 'value' as const,
-        ...chartTheme.yAxis,
+        ...buildChartTheme().yAxis,
         min: Math.floor(Math.min(1.0, dataMin - 0.1)),
         max: Math.ceil(dataMax + 0.1),
       },
@@ -410,8 +415,8 @@ export const CapabilityPage: React.FC = () => {
           symbol: 'circle',
           symbolSize: 7,
           data: cpkData,
-          lineStyle: { color: '#10b981', width: 2 },
-          itemStyle: { color: '#10b981', borderColor: '#0a0e1a', borderWidth: 1 },
+          lineStyle: { color: pal.success, width: 2 },
+          itemStyle: { color: pal.success, borderColor: '#0a0e1a', borderWidth: 1 },
           areaStyle: {
             color: {
               type: 'linear' as const,
@@ -428,15 +433,15 @@ export const CapabilityPage: React.FC = () => {
             data: [
               {
                 yAxis: 1.33,
-                lineStyle: { color: '#f59e0b', type: 'dashed' as const },
-                label: { formatter: '目标 1.33', color: '#f59e0b', fontSize: 10, position: 'insideEndTop' as const },
+                lineStyle: { color: pal.warning, type: 'dashed' as const },
+                label: { formatter: '目标 1.33', color: pal.warning, fontSize: 10, position: 'insideEndTop' as const },
               },
             ],
           },
         },
       ],
     }
-  }, [capabilityData])
+  }, [capabilityData, themeToken])
 
   /* ── Chart hooks ── */
   const { containerRef: histRef, chartClassName: histClassName } = useChart(histogramOption)
@@ -494,6 +499,23 @@ export const CapabilityPage: React.FC = () => {
         {loading && <span className={styles.loadingText}>加载中...</span>}
       </div>
 
+      {capableProducts.length === 0 ? (
+        <EmptyState
+          title="暂无可分析品项"
+          description="请先在配置管理中为该品项设置规格限 USL/LSL，并勾选监测指标"
+        />
+      ) : !result || rawValues.length === 0 ? (
+        <EmptyState
+          title="暂无过程能力数据"
+          description={loading ? '正在加载检测数据…' : '当前筛选条件下没有检测数据，请调整日期范围或等待采集'}
+        />
+      ) : !specLimits || (specLimits.usl == null && specLimits.lsl == null) ? (
+        <EmptyState
+          title="未设置规格限"
+          description="请先在配置管理中为该品项设置规格限 USL/LSL"
+        />
+      ) : (
+      <>
       {/* Capability index cards */}
       <div className={styles.capabilityGrid}>
         {CAP_CARDS.map(card => {
@@ -611,6 +633,8 @@ export const CapabilityPage: React.FC = () => {
           <div ref={cpkTrendRef} className={cpkTrendClassName} style={{ height: 280, width: '100%' }} />
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }

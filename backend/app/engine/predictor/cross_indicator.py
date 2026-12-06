@@ -16,6 +16,15 @@ TARGET_INDICATOR_META = {
     "saturated_fat": {"name": "饱和脂肪", "unit": "g/100g"},
 }
 
+
+def predicted_indicator_code(target_code: str) -> str:
+    return f"{target_code}_pred"
+
+
+def predicted_indicator_name(target_code: str) -> str:
+    meta = TARGET_INDICATOR_META.get(target_code, {"name": target_code})
+    return f"{meta['name']}（预测）"
+
 SOURCE_INDICATOR_META = {
     "fat": {"name": "脂肪"},
     "protein": {"name": "蛋白质"},

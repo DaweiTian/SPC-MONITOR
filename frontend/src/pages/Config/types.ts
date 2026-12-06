@@ -83,6 +83,7 @@ export interface InitStatus {
   total_samples: number
   total_products: number
   total_indicators: number
+  products?: Array<{ name: string; code: string; sample_count?: number }>
 }
 
 export interface IndicatorSpec {

@@ -178,6 +178,11 @@ class OnlineStorage:
                 conn.execute("ALTER TABLE monitor_data ADD COLUMN is_predicted INTEGER DEFAULT 0")
             conn.commit()
 
+    def count_monitor_data(self) -> int:
+        with self._connection() as conn:
+            row = conn.execute("SELECT COUNT(*) FROM monitor_data").fetchone()
+            return int(row[0] if row else 0)
+
     def save_data(self, records: list[dict[str, Any]]) -> int:
         with self._connection() as conn:
             count = 0
@@ -216,7 +221,7 @@ class OnlineStorage:
             return count
 
     def save_predicted_data(self, records: list[dict[str, Any]]) -> int:
-        """保存预测数据，自动标记is_predicted=1。不覆盖已有的真实数据。"""
+        """保存预测数据，自动标记is_predicted=1。同键已有记录（含真实数据）则跳过。"""
         if not records:
             return 0
         with self._connection() as conn:
@@ -226,11 +231,11 @@ class OnlineStorage:
                     cursor = conn.execute(
                         """INSERT INTO monitor_data
                            (indicator_code, indicator_name, product_code, product_name,
-                            value, unit, sample_time, is_predicted)
-                           SELECT ?, ?, ?, ?, ?, ?, ?, 1
+                            value, unit, sample_time, sample_id, remark, is_predicted)
+                           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1
                            WHERE NOT EXISTS (
                                SELECT 1 FROM monitor_data
-                               WHERE indicator_code = ? AND product_code = ? AND sample_time = ? AND is_predicted = 0
+                               WHERE indicator_code = ? AND product_code = ? AND sample_time = ?
                            )""",
                         (
                             r.get("indicator_code"),
@@ -240,6 +245,8 @@ class OnlineStorage:
                             r.get("value"),
                             r.get("unit", "g/100g"),
                             r.get("sample_time"),
+                            r.get("sample_id"),
+                            r.get("remark"),
                             r.get("indicator_code"),
                             r.get("product_code"),
                             r.get("sample_time"),

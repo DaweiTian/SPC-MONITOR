@@ -43,15 +43,20 @@ class FTAConfigRequest(BaseModel):
 
 class InstrumentSwitchRequest(BaseModel):
     instrument_id: str = Field(..., pattern="^(mock|ft1|ft120|fta)$")
-    init_limit: int = Field(100, ge=1, le=1000, description="首次导入数据条数上限")
+    init_limit: int = Field(100, ge=0, le=10_000_000, description="首次导入样本数上限；0 表示全部导入")
     reset_breakpoint: bool = Field(
         False,
         description="清除采集断点后按 init_limit 重新导入（UI 切换/重导时应为 true）",
     )
+    product_codes: Optional[list[str]] = Field(
+        None,
+        description="仅导入指定品项（品项名称）；为空表示不限制品项",
+    )
 
 
 class ReimportRequest(BaseModel):
-    init_limit: int = Field(100, ge=1, le=1000, description="重新导入的样本数上限")
+    init_limit: int = Field(100, ge=0, le=10_000_000, description="重新导入的样本数上限；0 表示全部")
+    product_codes: Optional[list[str]] = Field(None, description="仅导入指定品项；为空表示不限制")
 
 
 class UpdateConfigRequest(BaseModel):

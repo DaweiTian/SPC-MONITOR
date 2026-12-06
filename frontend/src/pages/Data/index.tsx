@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { api } from '../../services'
 import { useProducts, useIndicators, useAppMetadata } from '../../hooks'
+import EmptyState from '../../components/EmptyState'
 import type { MonitorData } from '../../types'
 import styles from './Data.module.css'
 
@@ -335,6 +336,12 @@ export const DataPage: React.FC = () => {
           </div>
         </div>
 
+        {enabledProducts.length === 0 ? (
+          <EmptyState
+            title="暂无可用品项"
+            description="请先在配置管理启用品项"
+          />
+        ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table} aria-label="检测数据表">
             <thead>
@@ -359,9 +366,13 @@ export const DataPage: React.FC = () => {
               {loading ? (
                 <tr><td colSpan={14} className={styles.loadingRow}>加载中...</td></tr>
               ) : !hasSearched ? (
-                <tr><td colSpan={14} className={styles.emptyRow}>请设置筛选条件后点击查询</td></tr>
+                <tr><td colSpan={14} className={styles.emptyRow}>
+                  <EmptyState compact title="请设置筛选条件" description="设置品项/日期后点击查询" />
+                </td></tr>
               ) : data.length === 0 ? (
-                <tr><td colSpan={14} className={styles.emptyRow}>暂无数据</td></tr>
+                <tr><td colSpan={14} className={styles.emptyRow}>
+                  <EmptyState compact title="暂无数据" description="当前筛选条件下没有检测数据，请调整条件后重试" />
+                </td></tr>
               ) : visibleData.map((row, idx) => {
                 const spec = getSpecLimit(row.product_code, row.indicator_code)
                 const usl = spec?.usl ?? row.upper_limit
@@ -433,6 +444,7 @@ export const DataPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        )}
 
         {total > 0 && (
           <div className={styles.pagination}>

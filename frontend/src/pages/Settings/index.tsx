@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../../services'
 import { useToast } from '../../components/Toast'
+import { useTheme } from '../../contexts/ThemeContext'
 import styles from './NetworkSettings.module.css'
 
 interface NetworkConfig {
@@ -19,6 +20,7 @@ const StatusTag: React.FC<{ label: string; color: 'green' | 'blue' | 'orange' | 
 )
 
 export const NetworkSettings: React.FC = () => {
+  const { theme, setTheme, themeOptions } = useTheme()
   const [config, setConfig] = useState<NetworkConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -197,6 +199,90 @@ export const NetworkSettings: React.FC = () => {
 
   return (
     <div className={styles.page}>
+      {/* 外观主题 */}
+      <div className={styles.card} style={{ marginBottom: '20px' }}>
+        <div className={styles.cardHeader}>
+          <span className={styles.cardTitle}>
+            <span className={styles.cardTitleDot} />
+            外观主题
+          </span>
+        </div>
+        <div className={styles.cardBody} style={{ padding: '24px' }}>
+          <div className={styles.sharingDesc} style={{ marginBottom: '16px' }}>
+            选择界面风格，切换后立即生效并自动记忆，不影响已采集数据与业务配置。
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '14px',
+            }}
+          >
+            {themeOptions.map((opt) => {
+              const active = theme === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTheme(opt.id)}
+                  aria-pressed={active}
+                  style={{
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    border: active
+                      ? '2px solid var(--accent-cyan)'
+                      : '1px solid var(--border-color)',
+                    background: active ? 'var(--bg-card-hover)' : 'var(--bg-secondary)',
+                    color: 'var(--text-primary)',
+                    boxShadow: active ? 'var(--glow-cyan)' : 'none',
+                    transition: 'all 0.18s ease',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '6px',
+                      marginBottom: '10px',
+                    }}
+                  >
+                    {opt.swatch.map((c) => (
+                      <span
+                        key={c}
+                        style={{
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          background: c,
+                          border: '1px solid rgba(128,128,128,0.25)',
+                          display: 'inline-block',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <div style={{ fontWeight: 600, marginBottom: 4, fontSize: 14 }}>{opt.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {opt.desc}
+                  </div>
+                  {active && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        fontSize: 12,
+                        color: 'var(--accent-cyan)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      ✓ 当前使用
+                    </div>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
       {/* 当前监听状态 */}
       <div className={styles.card} style={{ marginBottom: '20px' }}>
         <div className={styles.cardHeader}>

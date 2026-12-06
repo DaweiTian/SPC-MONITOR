@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { chartsPalette, buildTooltipStyle } from '../../components/Charts'
 import { useNavigate } from 'react-router-dom'
 import { useChart } from '../../components/Charts/useChart'
-import { tooltipStyle } from '../../components/Charts/theme'
 import { api } from '../../services'
 import { escapeHtml } from '../../utils/html'
 import { useAppMetadata } from '../../hooks'
+import EmptyState from '../../components/EmptyState'
 import { RULE_TYPE_CN } from '../../constants/alertRules'
 import type { Alert, EChartsParam } from '../../types'
 import type { EChartsOption, DefaultLabelFormatterCallbackParams } from 'echarts'
 import styles from './Alerts.module.css'
+import { useThemeToken } from '../../contexts/ThemeContext'
+
+const pal = chartsPalette()
 
 /* ---------- 工具函数 ---------- */
 function getLast7Days(): string[] {
@@ -72,6 +76,7 @@ const IconLink = () => (
 /* ---------- 图表子组件 ---------- */
 
 const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] }) {
+  const themeToken = useThemeToken()
   const days = getLast7Days()
 
   const { critical, warning, info } = useMemo(() => {
@@ -87,19 +92,19 @@ const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] 
       else i[idx]++
     })
     return { critical: c, warning: w, info: i }
-  }, [alerts, days])
+  }, [alerts, days, themeToken])
 
   const option: EChartsOption = useMemo(
     () => ({
-      tooltip: { ...tooltipStyle, trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: { ...buildTooltipStyle(), trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: { top: 0, right: 0, textStyle: { color: '#8b95a7', fontSize: 11 }, itemWidth: 10, itemHeight: 10, itemGap: 16 },
       grid: { left: 40, right: 16, top: 31, bottom: 24 },
       xAxis: { type: 'category', data: days, axisLabel: { color: '#8b95a7', fontSize: 11 }, axisLine: { lineStyle: { color: 'rgba(64,159,255,0.15)' } } },
       yAxis: { type: 'value', minInterval: 1, axisLabel: { color: '#8b95a7', fontSize: 11 }, splitLine: { lineStyle: { color: 'rgba(64,159,255,0.06)' } }, axisLine: { show: false } },
       series: [
-        { name: '严重', type: 'bar', stack: 'total', data: critical, itemStyle: { color: '#ef4444' }, barWidth: '40%' },
-        { name: '警告', type: 'bar', stack: 'total', data: warning, itemStyle: { color: '#f59e0b' }, barWidth: '40%' },
-        { name: '提示', type: 'bar', stack: 'total', data: info, itemStyle: { color: '#3b82f6', borderRadius: [3, 3, 0, 0] }, barWidth: '40%' },
+        { name: '严重', type: 'bar', stack: 'total', data: critical, itemStyle: { color: pal.danger }, barWidth: '40%' },
+        { name: '警告', type: 'bar', stack: 'total', data: warning, itemStyle: { color: pal.warning }, barWidth: '40%' },
+        { name: '提示', type: 'bar', stack: 'total', data: info, itemStyle: { color: pal.info, borderRadius: [3, 3, 0, 0] }, barWidth: '40%' },
       ],
     }),
     [days, critical, warning, info],
@@ -119,25 +124,26 @@ const TrendChart = React.memo(function TrendChart({ alerts }: { alerts: Alert[] 
 })
 
 const PieChart = React.memo(function PieChart({ alerts, ruleMap }: { alerts: Alert[]; ruleMap: Record<string, AlertRule> }) {
+  const themeToken = useThemeToken()
   const distribution = useMemo(() => {
     const map: Record<string, number> = {}
     alerts.forEach((a) => {
       const key = a.rule_type || '其他'
       map[key] = (map[key] || 0) + 1
     })
-    const colors = ['#00d4ff', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444']
+    const colors = [pal.primary, pal.secondary, pal.warning, pal.success, pal.danger]
     return Object.entries(map).map(([name, value], idx) => ({
       name: ruleMap[name]?.rule || RULE_TYPE_CN[name] || name,
       value,
       itemStyle: { color: colors[idx % colors.length] },
       description: ruleMap[name]?.description || '',
     }))
-  }, [alerts, ruleMap])
+  }, [alerts, ruleMap, themeToken])
 
   const option: EChartsOption = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         trigger: 'item',
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
@@ -484,7 +490,11 @@ export const AlertsPage: React.FC = () => {
         {loading ? (
           <div className={styles.loadingOverlay}><div className={styles.spinner} />加载中...</div>
         ) : alerts.length === 0 ? (
-          <div className={styles.emptyState}>暂无预警记录</div>
+          <EmptyState
+            compact
+            title={alertProducts.length === 0 ? '暂无可用品项' : '暂无预警记录'}
+            description={alertProducts.length === 0 ? '请先在配置管理启用品项' : '当前筛选条件下没有预警，可调整日期或筛选条件'}
+          />
         ) : (
           <div className={styles.tableWrapper}>
             <table className={styles.table} aria-label="预警记录表">

@@ -27,8 +27,9 @@ class FTACollector(BaseCollector):
         use_pymssql: bool = True,
         db_config: Optional[Dict[str, Any]] = None,
         init_limit: int = 100,
+        import_product_codes=None,
     ):
-        super().__init__(storage, init_limit=init_limit)
+        super().__init__(storage, init_limit=init_limit, import_product_codes=import_product_codes)
         self.connection_string = connection_string
         self._use_pymssql = use_pymssql
         self._db_config = db_config or {}
@@ -38,13 +39,14 @@ class FTACollector(BaseCollector):
         self._indicators_cache: Optional[List[Dict[str, Any]]] = None
 
     @classmethod
-    def from_config(cls, db_config: dict, storage=None, init_limit: int = 100):
+    def from_config(cls, db_config: dict, storage=None, init_limit: int = 100, product_codes=None):
         conn_str = build_connection_string(db_config)
         instance = cls(
             connection_string=conn_str,
             storage=storage,
             db_config=db_config,
             init_limit=init_limit,
+            import_product_codes=product_codes,
         )
         return instance
 
@@ -144,13 +146,32 @@ class FTACollector(BaseCollector):
                 # 查询新样本
                 where = ""
                 params = ()
+                where_conds = []
                 if self._last_collect_time:
-                    where = "WHERE ee.AnalysisStartTime > %s"
+                    where_conds.append("ee.AnalysisStartTime > %s")
                     params = (self._last_collect_time,)
+                if self.import_product_codes is not None:
+                    codes = sorted(self.import_product_codes)
+                    if not codes:
+                        return {
+                            'new_records': 0,
+                            'timestamp': now.isoformat(),
+                        }
+                    where_conds.append(
+                        f"RTRIM(LTRIM(ee.ProductSpecProfileName)) IN ({','.join(['%s'] * len(codes))})"
+                    )
+                    params = params + tuple(codes)
+                if where_conds:
+                    where = "WHERE " + " AND ".join(where_conds)
 
-                top_n = self.init_limit if not self._last_collect_time else 200
+                if self._last_collect_time:
+                    top_clause = "TOP 200"
+                elif self._is_unlimited():
+                    top_clause = ""
+                else:
+                    top_clause = f"TOP {int(self.init_limit)}"
                 sql = f"""
-                    SELECT TOP {top_n}
+                    SELECT {top_clause}
                         ee.EstimateEventID,
                         ee.AnalysisStartTime,
                         ee.ProductSpecProfileName,
@@ -187,6 +208,9 @@ class FTACollector(BaseCollector):
                 analysis_comment = row[8] if len(row) > 8 else None
 
                 if analysis_time is None or product_name is None or parameter_name is None:
+                    continue
+
+                if not self._product_allowed(product_name):
                     continue
 
                 # 使用 ReportedResult 优先，否则 PredictedResult
@@ -276,6 +300,35 @@ class FTACollector(BaseCollector):
             logger.error(f"FTA 获取产品列表失败: {e}")
             self._products_cache = None  # 不缓存失败结果，下次重试
         return self._products_cache or []
+
+    def get_product_sample_counts(self) -> List[Dict[str, Any]]:
+        """返回每个品项的可导入样本数 [{name, code, sample_count}]"""
+        try:
+            conn = self._get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT ProductSpecProfileName, COUNT(DISTINCT EstimateEventID) as cnt
+                    FROM EstimateEvent
+                    WHERE ProductSpecProfileName IS NOT NULL
+                    GROUP BY ProductSpecProfileName
+                """)
+                rows = cursor.fetchall()
+            finally:
+                conn.close()
+            result = [
+                {
+                    'name': row[0],
+                    'code': str(row[0]).strip(),
+                    'sample_count': int(row[1] or 0),
+                }
+                for row in rows if row[0]
+            ]
+            result.sort(key=lambda x: x['name'] or '')
+            return result
+        except Exception as e:
+            logger.error(f"FTA 获取品项样本数失败: {e}")
+            return []
 
     def get_indicators(self) -> List[Dict[str, Any]]:
         if self._indicators_cache is not None:

@@ -1,2 +1,2 @@
-export { chartTheme, tooltipStyle } from './theme'
+export { chartTheme, tooltipStyle, buildChartTheme, buildTooltipStyle, chartsPalette } from './theme'
 export { useChart } from './useChart'

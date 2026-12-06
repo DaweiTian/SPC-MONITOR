@@ -676,6 +676,7 @@ def switch_instrument(body: InstrumentSwitchRequest):
             instrument_id,
             init_limit=body.init_limit,
             reset_breakpoint=body.reset_breakpoint,
+            product_codes=body.product_codes,
         )
         
         # Update instrument config
@@ -714,6 +715,7 @@ def reimport_collector_data(body: ReimportRequest):
             instrument_id,
             init_limit=body.init_limit,
             reset_breakpoint=True,
+            product_codes=body.product_codes,
         )
         if not result.get("success"):
             return result
@@ -933,6 +935,32 @@ def get_mdb_init_status():
         total_products = len(products['ProdNo']) if products and 'ProdNo' in products else 0
         total_indicators = len(components['CompNo']) if components and 'CompNo' in components else 0
 
+        # 品项清单 + 可导入样本数
+        product_sample_counts = []
+        try:
+            prod_name_list = products.get('Name', []) if products else []
+            prod_no_list = products.get('ProdNo', []) if products else []
+            prod_map = {}
+            for i in range(min(len(prod_no_list), len(prod_name_list))):
+                prod_map[prod_no_list[i]] = _fix_mdb_encoding(prod_name_list[i])
+            samp_no_list = samples.get('SampNo', []) if samples else []
+            samp_prod_list = samples.get('ProdRef', []) if samples else []
+            counts = {}
+            for i in range(min(len(samp_no_list), len(samp_prod_list))):
+                prod_ref = samp_prod_list[i]
+                if prod_ref is None:
+                    continue
+                name = prod_map.get(prod_ref, f'Product_{prod_ref}')
+                code = str(name).strip()
+                entry = counts.get(code)
+                if entry is None:
+                    counts[code] = {'name': name, 'code': code, 'sample_count': 1}
+                else:
+                    entry['sample_count'] += 1
+            product_sample_counts = sorted(counts.values(), key=lambda x: x.get('name') or '')
+        except Exception as e:
+            logger.warning(f"统计品项样本数失败: {e}")
+
         # 获取最近几条记录用于预览和产品自动匹配
         recent_records = []
         try:
@@ -981,13 +1009,15 @@ def get_mdb_init_status():
         except Exception as e:
             logger.warning(f"获取预览数据失败: {e}")
 
+        max_total_samples = sum(p.get("sample_count", 0) for p in product_sample_counts)
         return {
             "success": True,
             "breakpoint": breakpoint_info,
             "recent_records": recent_records[-10:],  # 最多返回 10 条
-            "total_samples": total_samples,
+            "total_samples": max_total_samples or total_samples,
             "total_products": total_products,
-            "total_indicators": total_indicators
+            "total_indicators": total_indicators,
+            "products": product_sample_counts,
         }
     except Exception as e:
         logger.error(f"获取MDB初始化状态失败: {e}", exc_info=True)
@@ -1083,6 +1113,7 @@ def get_db_init_status():
 
         products = collector.get_products()
         indicators = collector.get_indicators()
+        product_sample_counts = collector.get_product_sample_counts()
 
         # 断点信息
         breakpoint_info = None
@@ -1158,14 +1189,16 @@ def get_db_init_status():
 
         collector.close()
 
+        max_total_samples = sum(p.get("sample_count", 0) for p in product_sample_counts)
         return {
             "success": True,
             "breakpoint": breakpoint_info,
             "recent_records": recent_records,
             # 可导入的「样本数」上限（导入时 init_limit 按样本计）
-            "total_samples": total_samples_available or len(recent_records),
+            "total_samples": max_total_samples or total_samples_available or len(recent_records),
             "total_products": len(products),
             "total_indicators": len(indicators),
+            "products": product_sample_counts,
         }
     except Exception as e:
         logger.error(f"获取FT1数据源状态失败: {e}", exc_info=True)
@@ -1185,6 +1218,7 @@ def get_fta_init_status():
 
         products = collector.get_products()
         indicators = collector.get_indicators()
+        product_sample_counts = collector.get_product_sample_counts()
 
         # 断点信息
         breakpoint_info = None
@@ -1226,13 +1260,15 @@ def get_fta_init_status():
 
         collector.close()
 
+        max_total_samples = sum(p.get("sample_count", 0) for p in product_sample_counts)
         return {
             "success": True,
             "breakpoint": breakpoint_info,
             "recent_records": recent_records,
-            "total_samples": len(recent_records),
+            "total_samples": max_total_samples or len(recent_records),
             "total_products": len(products),
             "total_indicators": len(indicators),
+            "products": product_sample_counts,
         }
     except Exception as e:
         logger.error(f"获取FTA数据源状态失败: {e}", exc_info=True)
@@ -1396,6 +1432,24 @@ def get_recent_counts(days: int = Query(10, ge=1, le=365)):
 
 # ========== Spec Limits Configuration ==========
 
+def _predicted_spec_overrides() -> dict:
+    """{product_code: {pred_indicator_code: limits}}，来自预测配置（仅 enabled）。"""
+    pred_cfg = _load_json_config(PREDICTION_CONFIG_FILE, {}) or {}
+    from backend.app.engine.predictor.cross_indicator import predicted_indicator_code
+    overrides: dict = {}
+    for product_code, targets in pred_cfg.items():
+        if not isinstance(targets, dict):
+            continue
+        for target, cfg in targets.items():
+            if not isinstance(cfg, dict) or not cfg.get("enabled"):
+                continue
+            limits = {k: cfg[k] for k in ("lsl", "usl", "target") if cfg.get(k) is not None}
+            if not limits:
+                continue
+            overrides.setdefault(product_code, {})[predicted_indicator_code(target)] = limits
+    return overrides
+
+
 def _get_merged_spec_limits(product_code: str = None) -> dict:
     """Get spec limits for a product, falling back to global defaults."""
     raw = _load_json_config(SPEC_LIMITS_FILE, _default_spec_limits)
@@ -1408,7 +1462,10 @@ def _get_merged_spec_limits(product_code: str = None) -> dict:
         return raw  # old global format, return as-is
     # New per-product format
     if product_code and product_code in raw:
-        return raw[product_code]
+        merged = dict(raw[product_code])
+        for code, limits in _predicted_spec_overrides().get(product_code, {}).items():
+            merged.setdefault(code, limits)
+        return merged
     return {}
 
 @router.get("/spec-limits")
@@ -1417,7 +1474,15 @@ def get_spec_limits(product_code: str = Query(None)):
     raw = _load_json_config(SPEC_LIMITS_FILE, _default_spec_limits)
     if product_code:
         return _get_merged_spec_limits(product_code)
-    return raw
+    result = {k: dict(v) if isinstance(v, dict) else v for k, v in raw.items()}
+    first_val = next(iter(raw.values()), None) if raw else None
+    is_flat = isinstance(first_val, dict) and ('lsl' in first_val or 'usl' in first_val)
+    if not is_flat:
+        for pc, preds in _predicted_spec_overrides().items():
+            if isinstance(result.get(pc), dict):
+                for code, limits in preds.items():
+                    result[pc].setdefault(code, limits)
+    return result
 
 @router.put("/spec-limits")
 def update_spec_limits(config: dict):

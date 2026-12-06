@@ -26,7 +26,17 @@ export function useAppMetadata() {
   }, [])
 
   const getIndicatorName = useCallback(
-    (code: string) => aliases.indicators[code] || code,
+    (code: string) => {
+      if (aliases.indicators[code]) return aliases.indicators[code]
+      // 预测虚拟指标：saturated_fat_pred → 饱和脂肪（预测）
+      if (code.endsWith('_pred')) {
+        const base = code.slice(0, -5)
+        const baseName = aliases.indicators[base]
+          || (base === 'saturated_fat' ? '饱和脂肪' : base)
+        return `${baseName}（预测）`
+      }
+      return code
+    },
     [aliases.indicators]
   )
 

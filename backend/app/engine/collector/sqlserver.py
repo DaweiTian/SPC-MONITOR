@@ -50,8 +50,9 @@ class SQLServerCollector(BaseCollector):
         value_col: str = "Value",
         rep_no_ref: Optional[int] = 32000,
         init_limit: int = 100,
+        import_product_codes=None,
     ):
-        super().__init__(storage, init_limit=init_limit)
+        super().__init__(storage, init_limit=init_limit, import_product_codes=import_product_codes)
         self.connection_string = connection_string
         self.mode = mode
         # flat mode
@@ -82,7 +83,7 @@ class SQLServerCollector(BaseCollector):
         self._components_cache: Optional[Dict[int, str]] = None
 
     @classmethod
-    def from_config(cls, db_config: dict, mapping_config: dict, storage=None, init_limit: int = 100):
+    def from_config(cls, db_config: dict, mapping_config: dict, storage=None, init_limit: int = 100, product_codes=None):
         conn_str = cls._build_connection_string(db_config)
         mode = mapping_config.get("mode", "flat")
         instance = cls(
@@ -90,6 +91,7 @@ class SQLServerCollector(BaseCollector):
             storage=storage,
             mode=mode,
             init_limit=init_limit,
+            import_product_codes=product_codes,
             # flat mode
             table_name=mapping_config.get("table_name", ""),
             time_column=mapping_config.get("time_column", ""),
@@ -336,6 +338,7 @@ class SQLServerCollector(BaseCollector):
 
         records = []
         try:
+            limit = self._sample_limit()
             if self._use_pymssql:
                 # flat 模式走 pymssql：与 relational 模式同样的分支逻辑
                 logger.info("flat 模式使用 pymssql 通道采集")
@@ -346,10 +349,12 @@ class SQLServerCollector(BaseCollector):
                         cursor.execute(sql, params)
                     else:
                         cursor.execute(sql)
-                    rows = cursor.fetchmany(self.init_limit)
+                    rows = cursor.fetchall() if limit is None else cursor.fetchmany(limit)
                     column_names = [desc[0] for desc in cursor.description] if cursor.description else []
                     for row in rows:
                         row_dict = dict(zip(column_names, row))
+                        if not self._product_allowed(row_dict.get(self.product_column, '')):
+                            continue
                         parsed = self._parse_row(row_dict)
                         if parsed:
                             records.extend(parsed)
@@ -359,11 +364,13 @@ class SQLServerCollector(BaseCollector):
                 from sqlalchemy import text
                 with self.engine.connect() as conn:
                     result = conn.execute(text(sql), params)
-                    rows = result.fetchmany(self.init_limit)
+                    rows = result.fetchall() if limit is None else result.fetchmany(limit)
                     column_names = result.keys()
 
                     for row in rows:
                         row_dict = dict(zip(column_names, row))
+                        if not self._product_allowed(row_dict.get(self.product_column, '')):
+                            continue
                         parsed = self._parse_row(row_dict)
                         if parsed:
                             records.extend(parsed)
@@ -431,11 +438,34 @@ class SQLServerCollector(BaseCollector):
                     named["rep_no_ref"] = self.rep_no_ref
                 params = named
 
+            # 品项过滤下推到 Sample 子查询，保证 TOP N 按勾选品项计数
+            if self.import_product_codes is not None:
+                selected_refs = [
+                    ref for ref, name in products_map.items()
+                    if self._product_allowed(name)
+                ]
+                if not selected_refs:
+                    return {
+                        'new_records': 0,
+                        'timestamp': now.isoformat(),
+                    }
+                ref_list = ",".join(str(int(r)) for r in selected_refs)
+                prod_cond = f"s0.[{self.product_ref_col}] IN ({ref_list})"
+                sample_where = f"{sample_where} AND {prod_cond}" if sample_where else f"WHERE {prod_cond}"
+
             # 初始导入：TOP N 取「样本数」而不是关联行数。
             # 每个样本在 Prediction 中有多组分行；若对 JOIN 结果 TOP 1000，
             # 可能只覆盖约 1000/组分数 个样本（例如每样本 250 组分 → 仅 4 个样本），
             # 导致「脂肪」等单指标只剩几条。先取最新 N 个样本，再展开组分。
-            top_n = self.init_limit if not self._last_collect_time else 200
+            if self._last_collect_time:
+                top_clause = "TOP 200"
+                top_n = 200
+            elif self._is_unlimited():
+                top_clause = ""
+                top_n = "全部"
+            else:
+                top_clause = f"TOP {int(self.init_limit)}"
+                top_n = int(self.init_limit)
             sql = f"""
                 SELECT
                     s.[SampNo],
@@ -446,7 +476,7 @@ class SQLServerCollector(BaseCollector):
                     s.[SampleId],
                     s.[Remark]
                 FROM (
-                    SELECT TOP {top_n}
+                    SELECT {top_clause}
                         s0.[SampNo],
                         s0.[{self.product_ref_col}],
                         s0.[{self.time_col}],
@@ -496,6 +526,8 @@ class SQLServerCollector(BaseCollector):
                         continue
 
                     product_name = products_map.get(prod_ref, f'Product_{prod_ref}')
+                    if not self._product_allowed(product_name):
+                        continue
                     indicator_name = components_map.get(comp_ref, f'Component_{comp_ref}')
 
                     try:
@@ -631,17 +663,35 @@ class SQLServerCollector(BaseCollector):
         return columns
     
     def _build_where_clause(self) -> tuple:
+        conds = []
+        if self._use_pymssql:
+            params: list = []
+        else:
+            params = {}
         if self._last_collect_time:
             if self._use_pymssql:
-                return (
-                    f"WHERE [{self.time_column}] > %s",
-                    (self._last_collect_time,)
-                )
-            return (
-                f"WHERE [{self.time_column}] > :last_time",
-                {"last_time": self._last_collect_time}
-            )
-        return "", {}
+                conds.append(f"[{self.time_column}] > %s")
+                params.append(self._last_collect_time)
+            else:
+                conds.append(f"[{self.time_column}] > :last_time")
+                params["last_time"] = self._last_collect_time
+        if self.import_product_codes is not None:
+            codes = sorted(self.import_product_codes)
+            if not codes:
+                conds.append("1 = 0")
+            elif self._use_pymssql:
+                conds.append(f"RTRIM(LTRIM([{self.product_column}])) IN ({','.join(['%s'] * len(codes))})")
+                params.extend(codes)
+            else:
+                names = [f":pc{i}" for i in range(len(codes))]
+                conds.append(f"RTRIM(LTRIM([{self.product_column}])) IN ({','.join(names)})")
+                for i, c in enumerate(codes):
+                    params[f"pc{i}"] = c
+        if not conds:
+            return "", {}
+        if self._use_pymssql:
+            return "WHERE " + " AND ".join(conds), tuple(params)
+        return "WHERE " + " AND ".join(conds), params
     
     def _parse_row(self, row_dict: Dict) -> List[Dict[str, Any]]:
         records = []
@@ -740,6 +790,84 @@ class SQLServerCollector(BaseCollector):
             {'code': name.strip(), 'name': name}
             for name in products_map.values()
         ]
+
+    def get_product_sample_counts(self) -> List[Dict[str, Any]]:
+        """返回每个品项的可导入样本数 [{name, code, sample_count}]"""
+        if self.mode == "relational":
+            return self._product_sample_counts_relational()
+        return self._product_sample_counts_flat()
+
+    def _product_sample_counts_flat(self) -> List[Dict[str, Any]]:
+        if not self.table_name or not self.product_column:
+            return []
+        validate_identifier(self.table_name)
+        validate_identifier(self.product_column)
+        sql = f"""
+            SELECT RTRIM(LTRIM([{self.product_column}])) as product_name, COUNT(*) as cnt
+            FROM [{self.table_name}]
+            WHERE [{self.product_column}] IS NOT NULL
+            GROUP BY RTRIM(LTRIM([{self.product_column}]))
+        """
+        return self._query_product_counts(sql, {})
+
+    def _product_sample_counts_relational(self) -> List[Dict[str, Any]]:
+        validate_identifier(self.sample_table)
+        validate_identifier(self.product_ref_col)
+        sql = f"""
+            SELECT [{self.product_ref_col}], COUNT(*) as cnt
+            FROM [{self.sample_table}]
+            WHERE [{self.product_ref_col}] IS NOT NULL
+            GROUP BY [{self.product_ref_col}]
+        """
+        rows = self._query_rows(sql, {})
+        products_map = self._load_products_sql()
+        result = []
+        for ref, cnt in rows:
+            if ref is None:
+                continue
+            name = products_map.get(ref, f'Product_{ref}')
+            result.append({
+                'name': name,
+                'code': str(name).strip(),
+                'sample_count': int(cnt or 0),
+            })
+        result.sort(key=lambda x: x['name'] or '')
+        return result
+
+    def _query_rows(self, sql: str, params: Any) -> List[tuple]:
+        try:
+            if self._use_pymssql:
+                conn = self._build_pymssql_connection(self._db_config)
+                try:
+                    cursor = conn.cursor()
+                    if params:
+                        cursor.execute(sql, params)
+                    else:
+                        cursor.execute(sql)
+                    return list(cursor.fetchall())
+                finally:
+                    conn.close()
+            else:
+                from sqlalchemy import text
+                with self.engine.connect() as conn:
+                    return list(conn.execute(text(sql), params).fetchall())
+        except Exception as e:
+            logger.error(f"查询失败: {e}")
+            return []
+
+    def _query_product_counts(self, sql: str, params: Any) -> List[Dict[str, Any]]:
+        rows = self._query_rows(sql, params)
+        result = []
+        for name, cnt in rows:
+            if not name:
+                continue
+            result.append({
+                'name': name,
+                'code': str(name).strip(),
+                'sample_count': int(cnt or 0),
+            })
+        result.sort(key=lambda x: x['name'] or '')
+        return result
 
     def get_indicators(self) -> List[Dict[str, Any]]:
         if self.mode == "relational":

@@ -14,11 +14,30 @@ SPEC_LIMITS_FILE = get_conf_path("spec_limits.json")
 class BaseCollector(ABC):
     """采集器基类"""
 
-    def __init__(self, storage=None, init_limit: int = 100):
+    def __init__(self, storage=None, init_limit: int = 100, import_product_codes=None):
         self.storage = storage
+        # init_limit: 0/None 表示不限条数（全部导入）
         self.init_limit = init_limit
+        if import_product_codes:
+            self.import_product_codes: set[str] | None = {
+                str(c).strip() for c in import_product_codes if str(c).strip()
+            } or None
+        else:
+            self.import_product_codes = None
         self._correction_cache: Dict[str, Dict[str, float]] | None = None
         self._correction_mtime: float = 0
+
+    def _is_unlimited(self) -> bool:
+        return self.init_limit is None or self.init_limit <= 0
+
+    def _sample_limit(self) -> Optional[int]:
+        """返回样本数上限；None 表示全部导入"""
+        return None if self._is_unlimited() else int(self.init_limit)
+
+    def _product_allowed(self, product_name: Any) -> bool:
+        if self.import_product_codes is None:
+            return True
+        return str(product_name).strip() in self.import_product_codes
 
     def _load_correction_values(self) -> Dict[str, Dict[str, float]]:
         """从 spec_limits.json 加载修正值配置（带 mtime 缓存）"""

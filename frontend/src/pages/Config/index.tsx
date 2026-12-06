@@ -153,6 +153,7 @@ interface InitStatus {
   total_samples: number
   total_products: number
   total_indicators: number
+  products?: Array<{ name: string; code: string; sample_count?: number }>
 }
 
 interface IndicatorSpec {
@@ -180,6 +181,9 @@ export const ConfigPage: React.FC = () => {
   const [initStatus, setInitStatus] = useState<InitStatus | null>(null)
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [initLimit, setInitLimit] = useState(100)
+  const [importAll, setImportAll] = useState(false)
+  const [selectedImportProducts, setSelectedImportProducts] = useState<string[]>([])
+  const [localDataCount, setLocalDataCount] = useState(0)
   const [importing, setImporting] = useState(false)
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0, elapsed: 0 })
   const [collectResult, setCollectResult] = useState<{ success: boolean; message: string } | null>(null)
@@ -435,6 +439,14 @@ export const ConfigPage: React.FC = () => {
     setSaveResult(null)
     setInitStatus(null)
     try {
+      // 若本地已有采集数据，保存配置不得覆盖/重导，仅更新连接配置
+      let existingCount = 0
+      try {
+        const c = await api.getLocalDataCount()
+        existingCount = c?.count || 0
+      } catch { /* ignore */ }
+      setLocalDataCount(existingCount)
+
       const instrumentInfo = getCurrentInstrumentInfo()
       let result
       if (instrumentInfo.type === 'mdb') {
@@ -448,11 +460,10 @@ export const ConfigPage: React.FC = () => {
       if (result?.success) {
         setSaveResult({ success: true, message: '配置已保存，正在连接数据源...' })
 
-        // Switch instrument immediately so collector is ready before preview/import
-        // 预览阶段不必清断点；真正导入在确认框用最终 initLimit 再切换一次
+        // 仅切换采集器、不断点不重导，避免覆盖已采数据
         const switchResult = await api.switchInstrument(currentInstrument, 100, false)
         if (switchResult?.success) {
-          setSaveResult({ success: true, message: '数据源已连接，正在获取预览...' })
+          setSaveResult({ success: true, message: '数据源已连接' })
         } else {
           setSaveResult({ success: false, message: switchResult?.message || '数据源连接失败' })
         }
@@ -473,20 +484,32 @@ export const ConfigPage: React.FC = () => {
 
         if (status?.success) {
           setInitStatus(status)
+          // 默认全选品项；排除调零 Zero 类，避免占满导入额度
+          const list = (status.products || []) as Array<{ name: string; code: string }>
+          const defaultSel = list
+            .map(p => p.code || p.name)
+            .filter(c => c && !/zero|调零/i.test(c))
+          setSelectedImportProducts(defaultSel.length ? defaultSel : list.map(p => p.code || p.name))
+          const total = status.total_samples || 0
+          setImportAll(true)
+          setInitLimit(total > 0 ? total : 100)
           setShowConfirmDialog(true)
-          setSaveResult({ success: true, message: '配置已保存，请确认数据源信息' })
+          setSaveResult({ success: true, message: '配置已保存，请确认导入范围' })
         } else {
-          // Preview failed, but instrument is already switched — collect directly
-          try {
-            const collectResult = await api.manualCollect()
-            if (collectResult?.status === 'success') {
-              const n = collectResult.new_records || 0
-              setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源，首次采集 ${n} 条数据` })
-            } else {
-              setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源，首次采集将在后台自动进行` })
+          if (existingCount > 0) {
+            setSaveResult({ success: true, message: `配置已保存。本地已有 ${existingCount} 条数据，不会被覆盖；新数据将按采集计划增量入库` })
+          } else {
+            try {
+              const collectResult = await api.manualCollect()
+              if (collectResult?.status === 'success') {
+                const n = collectResult.new_records || 0
+                setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源，首次采集 ${n} 条数据` })
+              } else {
+                setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源，首次采集将在后台自动进行` })
+              }
+            } catch {
+              setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源` })
             }
-          } catch {
-            setSaveResult({ success: true, message: `已切换到 ${currentInstrument.toUpperCase()} 数据源` })
           }
         }
       } else {
@@ -500,17 +523,30 @@ export const ConfigPage: React.FC = () => {
   }
 
   const handleConfirmAndCollect = async () => {
+    if (selectedImportProducts.length === 0 && !importAll) {
+      setCollectResult({ success: false, message: '请至少勾选一个品项' })
+      return
+    }
+    const maxSamples = initStatus?.total_samples || 0
+    const effectiveLimit = importAll ? (maxSamples > 0 ? maxSamples : 0) : initLimit
     setShowConfirmDialog(false)
     setConfigLoading(true)
     setCollectResult(null)
     setImporting(true)
-    setImportProgress({ current: 0, total: initLimit, elapsed: 0 })
+    setImportProgress({ current: 0, total: importAll ? maxSamples : initLimit, elapsed: 0 })
     const startTime = Date.now()
     try {
-      // 用用户在确认框中选择的 initLimit 重新切换采集器，并清除断点以便全量重导
-      // （handleSaveConfig 阶段切换用的是默认 100，必须在这里按最终选择重建）
-      setCollectResult({ success: true, message: '正在按所选数量初始化数据源...' })
-      const reSwitch = await api.switchInstrument(currentInstrument, initLimit, true)
+      // 用用户在确认框中选择的数量/品项重新切换采集器，并清除断点以便导入
+      setCollectResult({ success: true, message: '正在按所选品项与数量初始化数据源...' })
+      const productCodes = importAll
+        ? selectedImportProducts
+        : selectedImportProducts
+      const reSwitch = await api.switchInstrument(
+        currentInstrument,
+        effectiveLimit > 0 ? effectiveLimit : 0,
+        true,
+        productCodes,
+      )
       if (!reSwitch?.success) {
         setCollectResult({
           success: false,
@@ -532,19 +568,23 @@ export const ConfigPage: React.FC = () => {
         handleAutoMatchProducts(mdbProducts)
       }
 
-      setCollectResult({ success: true, message: '正在采集数据...' })
-      // 大样本量导入可能超过 60s，放宽到 180s
+      setCollectResult({ success: true, message: '正在采集数据...全量导入可能耗时较长，请耐心等待' })
+      // 大样本量导入可能很久，放宽到 10 分钟
       const collectResult = await Promise.race([
         api.manualCollect(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('采集超时（180秒）')), 180000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('采集超时（600秒）')), 600000))
       ])
-      
+
       if (collectResult?.status === 'success') {
         const newRecords = collectResult.new_records || 0
-        setImportProgress({ current: newRecords, total: initLimit, elapsed: Math.floor((Date.now() - startTime) / 1000) })
+        setImportProgress({
+          current: newRecords,
+          total: importAll ? Math.max(maxSamples, newRecords) : initLimit,
+          elapsed: Math.floor((Date.now() - startTime) / 1000),
+        })
         setCollectResult({
           success: true,
-          message: `采集成功！新增 ${newRecords} 条数据`
+          message: `采集成功！新增 ${newRecords} 条数据`,
         })
         // Snapshot: 仅补缺，保留用户已有勾选（含空列表）
         try {
@@ -558,9 +598,9 @@ export const ConfigPage: React.FC = () => {
         // Brief delay to show completion before hiding overlay
         await new Promise(r => setTimeout(r, 1500))
       } else {
-        setCollectResult({ 
-          success: false, 
-          message: collectResult?.error || '采集失败' 
+        setCollectResult({
+          success: false,
+          message: collectResult?.error || '采集失败'
         })
       }
     } catch {
@@ -575,6 +615,14 @@ export const ConfigPage: React.FC = () => {
     setShowConfirmDialog(false)
     setInitStatus(null)
     setInitLimit(100)
+    setImportAll(false)
+    setSelectedImportProducts([])
+  }
+
+  const toggleImportProduct = (code: string) => {
+    setSelectedImportProducts(prev =>
+      prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    )
   }
 
   const closeProductDialog = () => {
@@ -1768,35 +1816,173 @@ export const ConfigPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Existing data protection notice */}
+              {localDataCount > 0 && (
+                <div className={styles.confirmSection}>
+                  <h4>数据保护提醒</h4>
+                  <p style={{ color: '#f59e0b', fontSize: 13, lineHeight: 1.7 }}>
+                    本地已有 <strong>{localDataCount}</strong> 条采集数据。本次导入不会删除已有数据，
+                    重复记录会自动跳过。请确认导入范围后继续。
+                  </p>
+                </div>
+              )}
+
               {/* Import Limit — 首次导入 或 已有断点时的重新导入 */}
               <div className={styles.confirmSection}>
                 <h4>{initStatus.breakpoint ? '重新导入历史数据' : '初始导入数量'}</h4>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}>
-                  <input
-                    type="range"
-                    min={10}
-                    max={1000}
-                    step={10}
-                    value={initLimit}
-                    onChange={e => setInitLimit(Number(e.target.value))}
-                    style={{ flex: 1 }}
-                    aria-label="导入样本数量"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={initLimit}
-                    onChange={e => setInitLimit(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
-                    style={{ width: 70, textAlign: 'center', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#e2e8f0', padding: '4px 8px' }}
-                    aria-label="导入数量"
-                  />
-                  <span style={{ color: '#8b95a7', fontSize: 12, minWidth: 90 }}>个样本</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    style={{
+                      background: importAll ? 'rgba(0,212,255,0.18)' : undefined,
+                      borderColor: importAll ? '#00d4ff' : undefined,
+                    }}
+                    onClick={() => {
+                      setImportAll(true)
+                      setInitLimit(initStatus.total_samples || 0)
+                    }}
+                  >
+                    全部（{initStatus.total_samples} 个样本）
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    style={{
+                      background: !importAll ? 'rgba(0,212,255,0.18)' : undefined,
+                      borderColor: !importAll ? '#00d4ff' : undefined,
+                    }}
+                    onClick={() => {
+                      setImportAll(false)
+                      setInitLimit(Math.min(100, initStatus.total_samples || 100))
+                    }}
+                  >
+                    自定义数量
+                  </button>
                 </div>
+                {!importAll && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}>
+                    <input
+                      type="range"
+                      min={10}
+                      max={Math.max(10, initStatus.total_samples || 100)}
+                      step={10}
+                      value={initLimit}
+                      onChange={e => setInitLimit(Number(e.target.value))}
+                      style={{ flex: 1 }}
+                      aria-label="导入样本数量"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={initStatus.total_samples || 999999}
+                      value={initLimit}
+                      onChange={e => setInitLimit(Math.max(1, Math.min(initStatus.total_samples || 999999, Number(e.target.value) || 1)))}
+                      style={{ width: 80, textAlign: 'center', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#e2e8f0', padding: '4px 8px' }}
+                      aria-label="导入数量"
+                    />
+                    <span style={{ color: '#8b95a7', fontSize: 12, minWidth: 90 }}>个样本</span>
+                  </div>
+                )}
                 <p style={{ color: '#64748b', fontSize: 11, marginTop: 4 }}>
-                  {initStatus.breakpoint
-                    ? `将清除断点，从最新数据重新拉取最多 ${initLimit} 个样本；本地已有的重复记录会自动跳过`
-                    : `首次导入将从最新数据开始，最多 ${initStatus.total_samples} 个样本可用`}
+                  {importAll
+                    ? `将导入识别到的全部 ${initStatus.total_samples} 个样本。数据量较大时导入时间会比较长，请耐心等待`
+                    : initStatus.breakpoint
+                      ? `将清除断点，从最新数据重新拉取最多 ${initLimit} 个样本；本地已有的重复记录会自动跳过`
+                      : `首次导入将从最新数据开始，最多 ${initStatus.total_samples} 个样本可用`}
+                </p>
+              </div>
+
+              {/* Product selection */}
+              <div className={styles.confirmSection}>
+                <h4>选择导入品项</h4>
+                <p style={{ color: '#64748b', fontSize: 11, marginBottom: 8 }}>
+                  勾选需要初始化导入的品项。建议排除调零（Zero Setting）等无效曲线，避免占用导入额度。
+                </p>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => {
+                      const list = initStatus.products || []
+                      setSelectedImportProducts(list.map(p => p.code || p.name))
+                    }}
+                  >
+                    全选
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => setSelectedImportProducts([])}
+                  >
+                    清空
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => {
+                      const list = initStatus.products || []
+                      setSelectedImportProducts(
+                        list.map(p => p.code || p.name).filter(c => !/zero|调零/i.test(c))
+                      )
+                    }}
+                  >
+                    排除调零
+                  </button>
+                </div>
+                <div style={{
+                  maxHeight: 180,
+                  overflow: 'auto',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 8,
+                  padding: 10,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gap: 8,
+                }}>
+                  {(initStatus.products && initStatus.products.length > 0)
+                    ? initStatus.products.map(p => {
+                      const code = p.code || p.name
+                      const checked = selectedImportProducts.includes(code)
+                      const isZero = /zero|调零/i.test(code)
+                      return (
+                        <label
+                          key={code}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 12,
+                            color: isZero ? '#f59e0b' : '#e2e8f0',
+                            cursor: 'pointer',
+                            padding: '4px 6px',
+                            borderRadius: 6,
+                            background: checked ? 'rgba(0,212,255,0.08)' : 'transparent',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleImportProduct(code)}
+                          />
+                          <span style={{ flex: 1 }}>{p.name || code}</span>
+                          {p.sample_count != null && (
+                            <span style={{ color: '#64748b' }}>{p.sample_count}</span>
+                          )}
+                        </label>
+                      )
+                    })
+                    : (
+                      <div style={{ color: '#64748b', fontSize: 12, gridColumn: '1 / -1' }}>
+                        未能识别品项清单，将按导入数量全量拉取。可先在数据源中确认 Product 表。
+                      </div>
+                    )}
+                </div>
+                <p style={{ color: '#64748b', fontSize: 11, marginTop: 6 }}>
+                  已选 {selectedImportProducts.length} 个品项
+                  {selectedImportProducts.some(c => /zero|调零/i.test(c)) && (
+                    <span style={{ color: '#f59e0b' }}>（含调零品项，可能占用导入额度）</span>
+                  )}
                 </p>
               </div>
 

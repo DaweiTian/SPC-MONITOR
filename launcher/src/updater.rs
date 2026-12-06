@@ -122,14 +122,31 @@ fn is_safe_rel_path(rel: &str) -> bool {
     true
 }
 
-/// 运行时数据保护：SQLite / 日志不得被增量包覆盖
+/// 运行时数据保护：SQLite / 日志 / 用户配置不得被增量包覆盖
 fn is_protected_runtime_path(rel: &str) -> bool {
     let lower = rel.replace('\\', "/").to_ascii_lowercase();
     const EXT: [&str; 4] = [".db", ".db-journal", ".db-wal", ".db-shm"];
     if EXT.iter().any(|e| lower.ends_with(e)) {
         return true;
     }
-    lower.contains("/logs/") || lower.starts_with("logs/")
+    if lower.contains("/logs/") || lower.starts_with("logs/") {
+        return true;
+    }
+    // 用户可写配置：规格限/排除备注/品项/预测/断点等，热更不得覆盖
+    if lower.contains("/conf/") || lower.starts_with("conf/") {
+        const KEEP_DEFAULTS: [&str; 4] = [
+            "product_categories.json",
+            "prediction_config.json",
+            "db_mapping.json",
+            "excluded_remarks.json",
+        ];
+        // 这些默认值文件也不覆盖（现场可能已改）；包内默认仅用于全新安装
+        if lower.ends_with(".json") {
+            let _ = KEEP_DEFAULTS;
+            return true;
+        }
+    }
+    false
 }
 
 fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, String> {
@@ -879,7 +896,10 @@ mod tests {
         assert!(is_protected_runtime_path("ft1-backend\\data\\monitor.db"));
         assert!(is_protected_runtime_path("ft1-backend/logs/app.log"));
         assert!(!is_protected_runtime_path("ft1-backend/ft1-backend.exe"));
-        assert!(!is_protected_runtime_path("ft1-backend/conf/db_mapping.json"));
+        // 用户配置热更保护（避免覆盖现场规格限/排除备注等）
+        assert!(is_protected_runtime_path("ft1-backend/conf/db_mapping.json"));
+        assert!(is_protected_runtime_path("ft1-backend/conf/spec_limits.json"));
+        assert!(is_protected_runtime_path("ft1-backend/conf/excluded_remarks.json"));
     }
 
     #[test]

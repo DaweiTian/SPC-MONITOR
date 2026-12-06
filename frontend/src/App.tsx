@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppProvider, useAppContext } from './contexts/AppContext'
+import { ThemeProvider } from './contexts/ThemeContext'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppLayout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
@@ -37,13 +38,14 @@ function BackendWaiting({ failures, onRetry }: { failures: number; onRetry: () =
     <div style={{
       minHeight: '100vh', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', gap: 16,
-      background: '#060a14', color: '#8b95a7',
+      background: 'var(--bg-primary, #060a14)', color: 'var(--text-secondary, #8b95a7)',
       fontFamily: "'SF Mono', 'Cascadia Code', Consolas, monospace",
       padding: 24,
     }}>
       <div style={{
         width: 40, height: 40, borderRadius: '50%',
-        border: '2px solid rgba(0,212,255,0.2)', borderTopColor: showHelp ? '#ef5350' : '#00d4ff',
+        border: '2px solid color-mix(in srgb, var(--accent-cyan, #00d4ff) 20%, transparent)',
+        borderTopColor: showHelp ? 'var(--accent-red, #ef5350)' : 'var(--accent-cyan, #00d4ff)',
         animation: 'ft1-spin 1s linear infinite',
       }} />
       <style>{'@keyframes ft1-spin { to { transform: rotate(360deg); } }'}</style>
@@ -60,8 +62,8 @@ function BackendWaiting({ failures, onRetry }: { failures: number; onRetry: () =
           type="button"
           onClick={onRetry}
           style={{
-            marginTop: 8, padding: '10px 28px', borderRadius: 8, border: '1px solid rgba(0,212,255,0.35)',
-            background: 'rgba(0,212,255,0.12)', color: '#00d4ff', fontSize: 13, cursor: 'pointer',
+            marginTop: 8, padding: '10px 28px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--accent-cyan, #00d4ff) 35%, transparent)',
+            background: 'color-mix(in srgb, var(--accent-cyan, #00d4ff) 12%, transparent)', color: 'var(--accent-cyan, #00d4ff)', fontSize: 13, cursor: 'pointer',
             fontFamily: 'inherit', letterSpacing: 1,
           }}
         >
@@ -133,12 +135,14 @@ const App: React.FC = () => {
   useEffect(() => { initApiKey() }, [])
   return (
     <ErrorBoundary>
+      <ThemeProvider>
       <ToastProvider>
       <AppProvider>
         <AppContent />
         <UpdateDialog />
       </AppProvider>
       </ToastProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   )
 }

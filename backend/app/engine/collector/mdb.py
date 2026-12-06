@@ -57,8 +57,9 @@ class MDBCollector(BaseCollector):
         value_column: str = "Value",
         indicators: Optional[Dict[str, str]] = None,
         init_limit: int = 100,
+        import_product_codes=None,
     ):
-        super().__init__(storage, init_limit=init_limit)
+        super().__init__(storage, init_limit=init_limit, import_product_codes=import_product_codes)
         self.mdb_path = mdb_path
         self.sample_table = sample_table
         self.product_table = product_table
@@ -79,7 +80,7 @@ class MDBCollector(BaseCollector):
         self._predictions_cache: Optional[Dict[int, Dict[int, float]]] = None
     
     @classmethod
-    def from_config(cls, config: dict, storage=None, init_limit: int = 100):
+    def from_config(cls, config: dict, storage=None, init_limit: int = 100, product_codes=None):
         """从配置创建采集器"""
         return cls(
             mdb_path=config.get("mdb_path", ""),
@@ -96,6 +97,7 @@ class MDBCollector(BaseCollector):
             value_column=config.get("value_column", "Value"),
             indicators=config.get("indicators", {}),
             init_limit=init_limit,
+            import_product_codes=product_codes,
         )
     
     def _load_breakpoint(self) -> Optional[datetime]:
@@ -248,9 +250,22 @@ class MDBCollector(BaseCollector):
                 }
 
             # Filter samples by breakpoint FIRST
+            if self.import_product_codes is not None:
+                filtered_by_product = []
+                for sample in samples:
+                    prod_ref = sample.get(self.product_ref_column)
+                    product_name = products_map.get(prod_ref, f'Product_{prod_ref}')
+                    if self._product_allowed(product_name):
+                        filtered_by_product.append(sample)
+                samples = filtered_by_product
+                logger.info(f"品项过滤后，剩余 {len(samples)} 条样本")
+
             if not self._last_collect_time:
-                samples = samples[-self.init_limit:]
-                logger.info(f"首次采集，仅处理最近 {len(samples)} 条样本（init_limit={self.init_limit}）")
+                if self._is_unlimited():
+                    logger.info(f"首次采集，处理全部 {len(samples)} 条样本（init_limit={self.init_limit}）")
+                else:
+                    samples = samples[-self.init_limit:]
+                    logger.info(f"首次采集，仅处理最近 {len(samples)} 条样本（init_limit={self.init_limit}）")
             else:
                 filtered_samples = []
                 for sample in samples:
@@ -308,6 +323,8 @@ class MDBCollector(BaseCollector):
                 
                 # Get product name
                 product_name = products_map.get(prod_ref, f'Product_{prod_ref}')
+                if not self._product_allowed(product_name):
+                    continue
                 product_code = self._generate_product_code(product_name)
                 
                 # Get predictions for this sample
@@ -363,7 +380,7 @@ class MDBCollector(BaseCollector):
             
             # Limit records to init_limit, truncating at sample boundaries
             # to avoid splitting a single sample's indicators across import/non-import
-            if len(records) > self.init_limit:
+            if not self._is_unlimited() and len(records) > self.init_limit:
                 records.sort(key=lambda r: r.get('sample_time', ''), reverse=True)
                 # Group by sample_time, keep complete samples up to init_limit
                 kept, count = [], 0
@@ -435,6 +452,26 @@ class MDBCollector(BaseCollector):
             {'code': self._generate_product_code(name), 'name': name}
             for name in products_map.values()
         ]
+
+    def get_product_sample_counts(self) -> List[Dict[str, Any]]:
+        """返回每个品项的可导入样本数 [{name, code, sample_count}]"""
+        products_map = self._load_products()
+        samples = self._load_samples()
+        counts: Dict[str, Dict[str, Any]] = {}
+        for sample in samples:
+            prod_ref = sample.get(self.product_ref_column)
+            if prod_ref is None:
+                continue
+            name = products_map.get(prod_ref, f'Product_{prod_ref}')
+            code = self._generate_product_code(name)
+            entry = counts.get(code)
+            if entry is None:
+                counts[code] = {'name': name, 'code': code, 'sample_count': 1}
+            else:
+                entry['sample_count'] += 1
+        result = list(counts.values())
+        result.sort(key=lambda x: x['name'] or '')
+        return result
     
     def get_indicators(self) -> List[Dict[str, Any]]:
         """获取指标列表"""

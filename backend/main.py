@@ -204,7 +204,11 @@ def _run_cross_predictions(storage):
     if not pred_config:
         return
 
-    from backend.app.engine.predictor.cross_indicator import predict_cross_indicator
+    from backend.app.engine.predictor.cross_indicator import (
+        predict_cross_indicator,
+        predicted_indicator_code,
+        predicted_indicator_name,
+    )
 
     predicted_records = []
     for product_code, targets in pred_config.items():
@@ -217,8 +221,8 @@ def _run_cross_predictions(storage):
                 if not source_code or coefficient is None:
                     continue
 
-                # Read the latest source indicator value for this product
-                recent = storage.get_recent_data(source_code, product_code, limit=1)
+                # Backfill recent window so an exportable series accumulates in DB
+                recent = storage.get_recent_data(source_code, product_code, limit=100)
                 if not recent:
                     continue
 
@@ -245,24 +249,29 @@ def _run_cross_predictions(storage):
                     if features["source"] == "missing":
                         logger.info(f"M8数据缺失: {product_code} 蛋白质/酸度均无历史数据，使用模型默认值")
 
-                result = predict_cross_indicator(
-                    latest["value"], float(coefficient), source_code, target_code,
-                    prediction_method=prediction_method,
-                    product_category=product_category,
-                    product_name=product_name,
-                    protein=protein_val,
-                    acidity=acidity_val,
-                    sample_time=sample_time,
-                )
-                predicted_records.append({
-                    "indicator_code": target_code,
-                    "indicator_name": f"{result['target_name']}(预测)",
-                    "product_code": product_code,
-                    "product_name": latest.get("product_name", ""),
-                    "value": result["predicted_value"],
-                    "unit": result.get("target_unit", "g/100g"),
-                    "sample_time": latest.get("sample_time", ""),
-                })
+                for item in recent:
+                    if item.get("value") is None:
+                        continue
+                    result = predict_cross_indicator(
+                        item["value"], float(coefficient), source_code, target_code,
+                        prediction_method=prediction_method,
+                        product_category=product_category,
+                        product_name=item.get("product_name", product_name),
+                        protein=protein_val,
+                        acidity=acidity_val,
+                        sample_time=item.get("sample_time"),
+                    )
+                    predicted_records.append({
+                        "indicator_code": predicted_indicator_code(target_code),
+                        "indicator_name": predicted_indicator_name(target_code),
+                        "product_code": product_code,
+                        "product_name": item.get("product_name", product_name),
+                        "value": result["predicted_value"],
+                        "unit": result.get("target_unit", "g/100g"),
+                        "sample_time": item.get("sample_time", ""),
+                        "sample_id": item.get("sample_id"),
+                        "remark": item.get("remark"),
+                    })
             except Exception as e:
                 logger.warning(f"交叉预测失败 {product_code}/{target_code}: {e}")
                 continue
@@ -388,14 +397,15 @@ import backend.app.api.predict as predict_module
 predict_module.storage = storage
 
 
-def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint: bool = False) -> dict:
+def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint: bool = False, product_codes=None) -> dict:
     """Stop the scheduler, swap the collector, and restart.
 
     Args:
         instrument_id: "mock", "ft1", "ft120", or "fta"
-        init_limit: max samples to import on first run (1-1000)
+        init_limit: max samples to import on first run (0 = all)
         reset_breakpoint: 是否清除采集断点以便按 init_limit 重新全量导入。
             UI 显式切换/重导时传 True；启动自动切换应传 False，保留增量位置。
+        product_codes: 仅导入指定品项名称；None 表示不限制品项。
 
     Returns:
         dict with success flag and message.
@@ -450,6 +460,7 @@ def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint
                     mapping_config=mapping_config,
                     storage=storage,
                     init_limit=init_limit,
+                    product_codes=product_codes,
                 )
 
                 # Verify connectivity before committing
@@ -483,6 +494,7 @@ def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint
                     db_config=fta_config,
                     storage=storage,
                     init_limit=init_limit,
+                    product_codes=product_codes,
                 )
 
                 # Verify connectivity before committing
@@ -519,6 +531,7 @@ def switch_collector(instrument_id: str, init_limit: int = 100, reset_breakpoint
                     config=mdb_config,
                     storage=storage,
                     init_limit=init_limit,
+                    product_codes=product_codes,
                 )
 
                 # Verify connectivity before committing

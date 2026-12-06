@@ -3,11 +3,15 @@ import type { EChartsOption } from 'echarts'
 import { HeatmapChart } from 'echarts/charts'
 import { VisualMapComponent, TooltipComponent, GridComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
-import { useChart, chartTheme, tooltipStyle } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartTheme, chartsPalette, useChart } from '../../components/Charts'
 import { api } from '../../services'
 import { useProducts, useIndicators, useAppMetadata } from '../../hooks'
+import EmptyState from '../../components/EmptyState'
 import type { Alert } from '../../types'
 import styles from './Prediction.module.css'
+import { useThemeToken } from '../../contexts/ThemeContext'
+
+const pal = chartsPalette()
 
 echarts.use([HeatmapChart, VisualMapComponent, TooltipComponent, GridComponent])
 
@@ -141,10 +145,10 @@ const IconTrend = () => (
 
 // ====== Risk Level Helpers ======
 const RISK_COLORS: Record<string, string> = {
-  CRITICAL: '#ef4444',
+  CRITICAL: pal.danger,
   HIGH: '#f97316',
-  MEDIUM: '#f59e0b',
-  LOW: '#10b981',
+  MEDIUM: pal.warning,
+  LOW: pal.success,
 }
 
 const RISK_LABELS: Record<string, string> = {
@@ -175,6 +179,7 @@ const MODEL_LABELS: Record<string, string> = {
 
 // ====== Component ======
 export const PredictionPage: React.FC = () => {
+  const themeToken = useThemeToken()
   const { products } = useProducts()
   const { indicators } = useIndicators()
   const { aliases, productStatus, specLimits: hookSpecLimits, getIndicatorName, loading: metaLoading } = useAppMetadata()
@@ -427,15 +432,15 @@ export const PredictionPage: React.FC = () => {
     const markLineData: Record<string, unknown>[] = []
     if (result.risk?.spec_limits) {
       const { usl, lsl } = result.risk.spec_limits
-      if (usl != null) markLineData.push({ yAxis: usl, lineStyle: { color: '#ef4444', width: 1, type: 'dashed' as const }, label: { formatter: 'USL', position: 'end' as const } })
-      if (lsl != null) markLineData.push({ yAxis: lsl, lineStyle: { color: '#ef4444', width: 1, type: 'dashed' as const }, label: { formatter: 'LSL', position: 'end' as const } })
+      if (usl != null) markLineData.push({ yAxis: usl, lineStyle: { color: pal.danger, width: 1, type: 'dashed' as const }, label: { formatter: 'USL', position: 'end' as const } })
+      if (lsl != null) markLineData.push({ yAxis: lsl, lineStyle: { color: pal.danger, width: 1, type: 'dashed' as const }, label: { formatter: 'LSL', position: 'end' as const } })
     }
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis' as const,
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: unknown) => {
           if (!Array.isArray(params)) return ''
           const arr = params as Array<{seriesName?: string; marker?: string; value?: number | string | null}>
@@ -444,7 +449,7 @@ export const PredictionPage: React.FC = () => {
           const others = arr.filter(p => p.seriesName && p.seriesName !== '' && p.seriesName !== '95%置信区间' && p.value != null)
           const lines: string[] = []
           if (ciUpper && ciLower) {
-            lines.push(`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#8b5cf6;margin-right:5px;"></span> 95%置信区间: <b>${ciLower.value}</b> ~ <b>${ciUpper.value}</b>`)
+            lines.push(`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pal.secondary};margin-right:5px;"></span> 95%置信区间: <b>${ciLower.value}</b> ~ <b>${ciUpper.value}</b>`)
           } else if (ciUpper) {
             lines.push(`${ciUpper.marker ?? ''} 95%置信区间: <b>${ciUpper.value}</b>`)
           }
@@ -460,24 +465,24 @@ export const PredictionPage: React.FC = () => {
         axisLabel: { color: '#8b95a7', fontSize: 11, interval: Math.floor(allLabels.length / 8) },
         splitLine: { lineStyle: { color: 'rgba(64,159,255,0.05)' } },
       },
-      yAxis: { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+      yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [
         { name: '95%置信区间', type: 'line' as const, symbol: 'none', data: upperBand, lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(139,92,246,0.12)' }, stack: 'ci', silent: true },
         { name: '', type: 'line' as const, symbol: 'none', data: lowerBand, lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(139,92,246,0)' }, stack: 'ci', silent: true },
         {
           name: '历史数据', type: 'line' as const, smooth: true, symbol: 'none', data: histData,
-          lineStyle: { color: '#00d4ff', width: 2 },
+          lineStyle: { color: pal.primary, width: 2 },
           areaStyle: { color: { type: 'linear' as const, x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(0,212,255,0.15)' }, { offset: 1, color: 'rgba(0,212,255,0)' }] } },
         },
         {
           name: '预测曲线', type: 'line' as const, smooth: true, symbol: 'circle', symbolSize: 5, data: predData,
-          lineStyle: { color: '#10b981', width: 2, type: 'dashed' as const },
-          itemStyle: { color: '#10b981' },
+          lineStyle: { color: pal.success, width: 2, type: 'dashed' as const },
+          itemStyle: { color: pal.success },
           ...(markLineData.length > 0 ? { markLine: { symbol: 'none', silent: true, data: markLineData } } : {}),
         },
       ],
     }
-  }, [result])
+  }, [result, themeToken])
 
   const { containerRef: predChartRef, chartClassName: predChartClassName } = useChart(predictionOption)
 
@@ -493,18 +498,18 @@ export const PredictionPage: React.FC = () => {
     const residuals = histValues.map(v => parseFloat((v - mean).toFixed(4)))
 
     return {
-      ...chartTheme,
-      tooltip: { trigger: 'axis' as const, ...tooltipStyle },
+      ...buildChartTheme(),
+      tooltip: { trigger: 'axis' as const, ...buildTooltipStyle() },
       grid: { left: 50, right: 20, top: 10, bottom: 30 },
-      xAxis: { type: 'category' as const, data: residuals.map((_, i) => `#${i + 1}`), ...chartTheme.xAxis },
-      yAxis: { type: 'value' as const, ...chartTheme.yAxis, name: '残差' },
+      xAxis: { type: 'category' as const, data: residuals.map((_, i) => `#${i + 1}`), ...buildChartTheme().xAxis },
+      yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, name: '残差' },
       series: [{
         type: 'bar' as const, barWidth: '60%',
         data: residuals.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? 'rgba(0,212,255,0.6)' : 'rgba(239,68,68,0.6)' } })),
         markLine: { symbol: 'none', silent: true, data: [{ yAxis: 0, lineStyle: { color: '#94a3b8', width: 1 } }] },
       }],
     }
-  }, [result])
+  }, [result, themeToken])
 
   const { containerRef: residualChartRef, chartClassName: residualChartClassName } = useChart(residualOption)
 
@@ -513,10 +518,10 @@ export const PredictionPage: React.FC = () => {
     if (!modelCompareData?.models?.length) return null
     const models = modelCompareData.models
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis' as const,
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: { name: string; value: number; seriesName: string }[]) => {
           if (!Array.isArray(params) || params.length === 0) return ''
           return `<b>${params[0].name}</b><br/>MASE: ${params[0].value.toFixed(3)}`
@@ -526,11 +531,11 @@ export const PredictionPage: React.FC = () => {
       xAxis: {
         type: 'category' as const,
         data: models.map(m => m.model.toUpperCase()),
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
       },
       yAxis: {
         type: 'value' as const,
-        ...chartTheme.yAxis,
+        ...buildChartTheme().yAxis,
         name: 'MASE',
         scale: true,
       },
@@ -541,10 +546,10 @@ export const PredictionPage: React.FC = () => {
             value: m.mase,
             itemStyle: {
               color: m.recommended
-                ? '#10b981'
+                ? pal.success
                 : m.mase < 1
-                  ? '#00d4ff'
-                  : '#ef4444',
+                  ? pal.primary
+                  : pal.danger,
               borderRadius: [4, 4, 0, 0],
             },
           })),
@@ -554,14 +559,14 @@ export const PredictionPage: React.FC = () => {
             silent: true,
             data: [{
               yAxis: 1,
-              lineStyle: { color: '#f59e0b', width: 1.5, type: 'dashed' as const },
-              label: { formatter: '基准线 MASE=1', position: 'end' as const, color: '#f59e0b', fontSize: 11 },
+              lineStyle: { color: pal.warning, width: 1.5, type: 'dashed' as const },
+              label: { formatter: '基准线 MASE=1', position: 'end' as const, color: pal.warning, fontSize: 11 },
             }],
           },
         },
       ],
     }
-  }, [modelCompareData])
+  }, [modelCompareData, themeToken])
 
   const { containerRef: modelCompareChartRef, chartClassName: modelCompareChartClassName } = useChart(modelCompareOption as EChartsOption | null)
 
@@ -584,9 +589,9 @@ export const PredictionPage: React.FC = () => {
     const shortNames = displayNames.map(n => n.length > 12 ? n.slice(0, 12) + '…' : n)
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (p: { value: [number, number, number] }) => {
           const [x, y, v] = p.value
           return `${displayNames[y]} × ${displayNames[x]}<br/>相关系数: <b>${v.toFixed(3)}</b>`
@@ -615,7 +620,7 @@ export const PredictionPage: React.FC = () => {
         top: 'center',
         itemHeight: 120,
         textStyle: { color: '#8b95a7', fontSize: 10 },
-        inRange: { color: ['#ef4444', '#f59e0b', '#22d3ee', '#10b981'] },
+        inRange: { color: [pal.danger, pal.warning, '#22d3ee', pal.success] },
       },
       series: [{
         type: 'heatmap',
@@ -624,7 +629,7 @@ export const PredictionPage: React.FC = () => {
         emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } },
       }],
     }
-  }, [corrData, aliases])
+  }, [corrData, aliases, themeToken])
 
   const { containerRef: correlationChartRef, chartClassName: correlationChartClassName } = useChart(correlationOption as EChartsOption | null)
 
@@ -635,12 +640,12 @@ export const PredictionPage: React.FC = () => {
       .sort((a, b) => a.importance - b.importance)
       .slice(-10) // top 10
     return {
-      ...chartTheme,
-      tooltip: { trigger: 'axis' as const, ...tooltipStyle },
+      ...buildChartTheme(),
+      tooltip: { trigger: 'axis' as const, ...buildTooltipStyle() },
       grid: { left: 20, right: 60, top: 10, bottom: 30, containLabel: true },
       xAxis: {
         type: 'value' as const,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
         name: '重要度',
       },
       yAxis: {
@@ -671,7 +676,7 @@ export const PredictionPage: React.FC = () => {
         label: { show: true, position: 'right' as const, color: '#8b95a7', fontSize: 11, formatter: '{c}' },
       }],
     }
-  }, [featData, aliases])
+  }, [featData, aliases, themeToken])
 
   const { containerRef: featureChartRef, chartClassName: featureChartClassName } = useChart(featureOption as EChartsOption | null)
 
@@ -697,7 +702,7 @@ export const PredictionPage: React.FC = () => {
       if (hasViolation) return { label: '越限风险评估', value: '高风险', tag: 'warning' as const }
     }
     return { label: '越限风险评估', value: '低风险', tag: 'success' as const }
-  }, [result, hookSpecLimits, product, indicator])
+  }, [result, hookSpecLimits, product, indicator, themeToken])
 
   // ====== Task 4: Alert resolve handler ======
   const handleAlertResolve = useCallback(async () => {
@@ -735,7 +740,7 @@ export const PredictionPage: React.FC = () => {
   }, [result, riskAssessment])
 
   // ====== Task 4: Risk breach KPI helpers ======
-  const riskLevelColor = result?.risk ? (RISK_COLORS[result.risk.risk_level] || '#10b981') : '#10b981'
+  const riskLevelColor = result?.risk ? (RISK_COLORS[result.risk.risk_level] || pal.success) : pal.success
   const breachProbDisplay = result?.risk ? `${(result.risk.breach_prob * 100).toFixed(1)}%` : '--'
   const breachTimeDisplay = result?.risk?.breach_time && typeof result.risk.breach_time === 'string'
     ? result.risk.breach_time.slice(5, 16)
@@ -785,6 +790,20 @@ export const PredictionPage: React.FC = () => {
         {loading && <span className={styles.filterStatus}>加载中...</span>}
       </div>
 
+      {enabledProducts.length === 0 ? (
+        <EmptyState
+          title="暂无可用品项"
+          description="请先在配置管理启用品项"
+        />
+      ) : !loading && !result ? (
+        <EmptyState
+          title={Object.values(predictionConfig[product] || {}).some(cfg => cfg.enabled) ? '暂无预测数据' : '未开启预测'}
+          description={Object.values(predictionConfig[product] || {}).some(cfg => cfg.enabled)
+            ? '当前筛选条件下暂无预测结果，请等待采集到足够的历史数据'
+            : '请先在配置管理中开启该品项的预测功能'}
+        />
+      ) : (
+      <>
       {/* ====== KPI Cards (Task 2 & 4) ====== */}
       <div className={styles.kpiGrid}>
         {/* MASE Card (Task 2) */}
@@ -808,7 +827,7 @@ export const PredictionPage: React.FC = () => {
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, height: 3,
             background: result?.accuracy.direction_acc != null
-              ? (result.accuracy.direction_acc > 70 ? 'var(--gradient-green)' : result.accuracy.direction_acc > 60 ? 'var(--gradient-orange)' : '#ef4444')
+              ? (result.accuracy.direction_acc > 70 ? 'var(--gradient-green)' : result.accuracy.direction_acc > 60 ? 'var(--gradient-orange)' : pal.danger)
               : 'var(--gradient-purple)',
           }} />
           <div className={styles.kpiHeader}>
@@ -866,13 +885,13 @@ export const PredictionPage: React.FC = () => {
         {/* Mann-Kendall Trend Analysis Card */}
         <div className={`${styles.kpiCard}`} style={{
           borderLeft: result?.trend_analysis
-            ? `3px solid ${result.trend_analysis.trend === 'increasing' ? '#10b981' : result.trend_analysis.trend === 'decreasing' ? '#ef4444' : '#9ca3af'}`
+            ? `3px solid ${result.trend_analysis.trend === 'increasing' ? pal.success : result.trend_analysis.trend === 'decreasing' ? pal.danger : '#9ca3af'}`
             : undefined,
         }}>
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, height: 3,
             background: result?.trend_analysis
-              ? (result.trend_analysis.trend === 'increasing' ? 'var(--gradient-green)' : result.trend_analysis.trend === 'decreasing' ? '#ef4444' : '#9ca3af')
+              ? (result.trend_analysis.trend === 'increasing' ? 'var(--gradient-green)' : result.trend_analysis.trend === 'decreasing' ? pal.danger : '#9ca3af')
               : 'var(--gradient-purple)',
           }} />
           <div className={styles.kpiHeader}>
@@ -881,7 +900,7 @@ export const PredictionPage: React.FC = () => {
           </div>
           <div className={styles.kpiValue} style={{
             color: result?.trend_analysis
-              ? (result.trend_analysis.trend === 'increasing' ? '#10b981' : result.trend_analysis.trend === 'decreasing' ? '#ef4444' : '#9ca3af')
+              ? (result.trend_analysis.trend === 'increasing' ? pal.success : result.trend_analysis.trend === 'decreasing' ? pal.danger : '#9ca3af')
               : undefined,
           }}>
             {result?.trend_analysis
@@ -1035,7 +1054,7 @@ export const PredictionPage: React.FC = () => {
         <div className={styles.riskGrid}>
           <div className={styles.riskCard}>
             <div className={styles.riskCardTitle}>过程能力 Cpk</div>
-            <div className={styles.riskCardValue} style={{ color: cpkData ? (cpkData.cpk_current >= 1.33 ? '#10b981' : cpkData.cpk_current >= 1.0 ? '#f59e0b' : '#ef4444') : 'var(--text-muted)' }}>
+            <div className={styles.riskCardValue} style={{ color: cpkData ? (cpkData.cpk_current >= 1.33 ? pal.success : cpkData.cpk_current >= 1.0 ? pal.warning : pal.danger) : 'var(--text-muted)' }}>
               {cpkData?.cpk_current?.toFixed(2) ?? '--'}
             </div>
             <div className={styles.riskCardTrend} style={{ color: 'var(--text-secondary)' }}>
@@ -1053,7 +1072,7 @@ export const PredictionPage: React.FC = () => {
           </div>
           <div className={styles.riskCard}>
             <div className={styles.riskCardTitle}>漂移幅度 (σ)</div>
-            <div className={styles.riskCardValue} style={{ color: driftData ? (driftData.alert ? '#ef4444' : '#10b981') : 'var(--text-muted)' }}>
+            <div className={styles.riskCardValue} style={{ color: driftData ? (driftData.alert ? pal.danger : pal.success) : 'var(--text-muted)' }}>
               {driftData?.current_segment_drift != null ? `${driftData.current_segment_drift.toFixed(2)}σ` : '--'}
             </div>
             <div className={styles.riskCardTrend} style={{ color: 'var(--text-secondary)' }}>
@@ -1064,7 +1083,7 @@ export const PredictionPage: React.FC = () => {
             <div className={styles.riskCardTitle}>能力评估</div>
             <div className={styles.riskCardValue} style={{
               fontSize: 16,
-              color: (cpkData?.capability === 'excellent' || cpkData?.capability === 'capable') ? '#10b981' : (cpkData?.capability === 'sufficient' || cpkData?.capability === 'marginal') ? '#f59e0b' : cpkData ? '#ef4444' : 'var(--text-muted)',
+              color: (cpkData?.capability === 'excellent' || cpkData?.capability === 'capable') ? pal.success : (cpkData?.capability === 'sufficient' || cpkData?.capability === 'marginal') ? pal.warning : cpkData ? pal.danger : 'var(--text-muted)',
             }}>
               {cpkData ? CAPABILITY_LABELS[cpkData.capability] || cpkData.capability : '--'}
             </div>
@@ -1130,7 +1149,7 @@ export const PredictionPage: React.FC = () => {
       {result?.risk?.risk_level === 'CRITICAL' && !criticalDismissed && (
         <div className={styles.criticalModal}>
           <div className={styles.criticalModalContent}>
-            <div style={{ color: '#ef4444' }}>
+            <div style={{ color: pal.danger }}>
               <IconAlertTriangle />
             </div>
             <div className={styles.criticalModalTitle}>紧急越限预警</div>
@@ -1212,6 +1231,8 @@ export const PredictionPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   )

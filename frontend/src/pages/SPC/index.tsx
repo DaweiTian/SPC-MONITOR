@@ -1,14 +1,19 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { EChartsOption, DefaultLabelFormatterCallbackParams, MarkLineComponentOption } from 'echarts'
-import { useChart, chartTheme, tooltipStyle } from '../../components/Charts'
+import { buildChartTheme, buildTooltipStyle, chartTheme, chartsPalette, useChart } from '../../components/Charts'
 import { useProducts, useIndicators, useAppMetadata } from '../../hooks'
+import EmptyState from '../../components/EmptyState'
 import { api } from '../../services'
 import { escapeHtml } from '../../utils/html'
 import type { SPCData, EChartsParam } from '../../types'
 import styles from './SPC.module.css'
+import { useThemeToken } from '../../contexts/ThemeContext'
+
+const pal = chartsPalette()
 
 export const SPCPage: React.FC = () => {
+  const themeToken = useThemeToken()
   const [searchParams] = useSearchParams()
   const { products } = useProducts()
   const { indicators } = useIndicators()
@@ -18,7 +23,7 @@ export const SPCPage: React.FC = () => {
   const [initialized, setInitialized] = useState(false)
   const [savedIndicators, setSavedIndicators] = useState<Record<string, string[]>>({})
   const [savedIndicatorsLoaded, setSavedIndicatorsLoaded] = useState(false)
-  const [predData, setPredData] = useState<{ enabled: boolean; data: Array<{ value: number; sample_time: string }>; model_info: { target_name: string; coefficient: number; formula: string; method?: string; method_label?: string; model_version?: string | null; model_metrics?: Record<string, number> | null } | null } | null>(null)
+  const [predData, setPredData] = useState<{ enabled: boolean; target_indicator?: string; data: Array<{ value: number; sample_time: string }>; model_info: { target_name: string; coefficient: number; formula: string; method?: string; method_label?: string; model_version?: string | null; model_metrics?: Record<string, number> | null } | null } | null>(null)
   const [predictionConfig, setPredictionConfig] = useState<Record<string, Record<string, { source_indicator: string; coefficient: number; enabled: boolean }>>>({})
   const [filter, setFilter] = useState({
     product_code: '',
@@ -41,11 +46,11 @@ export const SPCPage: React.FC = () => {
     api.getPredictionConfig().then(setPredictionConfig).catch(() => {})
   }, [])
 
-  // Fetch prediction data when current indicator is a source for some prediction
+  // Fetch prediction data when current indicator is the source or the predicted target
   useEffect(() => {
     const prodPreds = predictionConfig[filter.product_code] || {}
     const matchingTarget = Object.entries(prodPreds).find(
-      ([, cfg]) => cfg.source_indicator === filter.indicator_code && cfg.enabled
+      ([targetCode, cfg]) => cfg.enabled && (cfg.source_indicator === filter.indicator_code || targetCode === filter.indicator_code)
     )
     if (matchingTarget) {
       const [targetCode] = matchingTarget
@@ -216,8 +221,8 @@ export const SPCPage: React.FC = () => {
     const markLineData: NonNullable<MarkLineComponentOption['data']> = [
       {
         yAxis: ucl,
-        lineStyle: { color: '#f59e0b', type: 'dashed' },
-        label: { formatter: `UCL=${ucl.toFixed(3)}`, color: '#f59e0b', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.warning, type: 'dashed' },
+        label: { formatter: `UCL=${ucl.toFixed(3)}`, color: pal.warning, fontSize: 10, position: 'insideEndTop' },
       },
       {
         yAxis: cl,
@@ -226,28 +231,30 @@ export const SPCPage: React.FC = () => {
       },
       {
         yAxis: lcl,
-        lineStyle: { color: '#f59e0b', type: 'dashed' },
-        label: { formatter: `LCL=${lcl.toFixed(3)}`, color: '#f59e0b', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.warning, type: 'dashed' },
+        label: { formatter: `LCL=${lcl.toFixed(3)}`, color: pal.warning, fontSize: 10, position: 'insideEndTop' },
       },
     ]
 
     if (usl != null) {
       markLineData.push({
         yAxis: usl,
-        lineStyle: { color: '#ef4444', type: 'dotted', width: 1.5 },
-        label: { formatter: `USL=${usl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.danger, type: 'dotted', width: 1.5 },
+        label: { formatter: `USL=${usl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' },
       })
     }
     if (lsl != null) {
       markLineData.push({
         yAxis: lsl,
-        lineStyle: { color: '#ef4444', type: 'dotted', width: 1.5 },
-        label: { formatter: `LSL=${lsl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.danger, type: 'dotted', width: 1.5 },
+        label: { formatter: `LSL=${lsl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' },
       })
     }
 
     // Prediction overlay data — use full timestamp for exact matching (avoids HH:MM collisions)
     const showPrediction = predData?.enabled && predData.data && predData.data.length > 0
+    const predIsTarget = showPrediction && predData?.target_indicator === filter.indicator_code
+    const predLegend = `${predData?.model_info?.target_name || '饱和脂肪'}（预测）`
     let predValues: (number | null)[] = []
     if (showPrediction) {
       const predMap = new Map(predData!.data.map(d => [d.sample_time, d.value]))
@@ -255,19 +262,19 @@ export const SPCPage: React.FC = () => {
     }
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis',
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
           const idx = p.dataIndex
           const pt = data_points[idx]
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
-          const violation = pt?.is_violation ? '<br/><span style="color:#ef4444;font-weight:bold">⚠ 违规点</span>' : ''
+          const violation = pt?.is_violation ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 违规点</span>' : ''
           const predInfo = (showPrediction && predValues[idx] != null)
-            ? `<br/><span style="color:#f59e0b">● ${predData?.model_info?.target_name || '预测'}(${predData?.model_info?.method_label || ''}): <b>${predValues[idx]?.toFixed(4)}</b></span>`
+            ? `<br/><span style="color:${pal.warning}">● ${escapeHtml(predLegend)}(${predData?.model_info?.method_label || ''}): <b>${predValues[idx]?.toFixed(4)}</b></span>`
             : ''
           return `<b>${escapeHtml(pt?.time ?? '')}</b>${sampleInfo}${remarkInfo}<br/>值: <b>${escapeHtml(String(p.value))}</b>${violation}${predInfo}`
         },
@@ -276,31 +283,33 @@ export const SPCPage: React.FC = () => {
       xAxis: {
         type: 'category',
         data: times,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
         axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
-      yAxis: showPrediction
+      yAxis: showPrediction && !predIsTarget
         ? [
-            { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+            { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
             {
               type: 'value' as const, position: 'right' as const, splitLine: { show: false },
-              axisLabel: { color: '#f59e0b', fontSize: 10 },
-              axisLine: { show: true, lineStyle: { color: '#f59e0b' } },
+              axisLabel: { color: pal.warning, fontSize: 10 },
+              axisLine: { show: true, lineStyle: { color: pal.warning } },
             },
           ]
-        : { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+        : { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [{
-        name: '单值',
+        name: filter.indicator_code.endsWith('_pred')
+          ? (aliases.indicators[filter.indicator_code] || predLegend)
+          : '单值',
         type: 'line',
         symbol: 'circle',
         symbolSize: 7,
         data: values.map((v) => ({
           value: v,
           itemStyle: (v > ucl || v < lcl || (usl != null && v > usl) || (lsl != null && v < lsl))
-            ? { color: '#ef4444' }
-            : { color: '#00d4ff' },
+            ? { color: pal.danger }
+            : { color: pal.primary },
         })),
-        lineStyle: { color: '#00d4ff', width: 2 },
+        lineStyle: { color: pal.primary, width: 2 },
         markLine: {
           symbol: 'none',
           silent: true,
@@ -313,18 +322,18 @@ export const SPCPage: React.FC = () => {
         data: [ucl, cl, lcl, ...(usl != null ? [usl] : []), ...(lsl != null ? [lsl] : [])],
         silent: true,
       }, ...(showPrediction ? [{
-        name: `${predData?.model_info?.target_name || '预测值'}(${predData?.model_info?.method_label || ''})`,
+        name: predLegend,
         type: 'line' as const,
-        yAxisIndex: 1,
+        yAxisIndex: predIsTarget ? 0 : 1,
         symbol: 'emptyCircle' as const,
         symbolSize: 6,
         data: predValues,
-        lineStyle: { color: '#f59e0b', width: 2, type: 'dashed' as const },
-        itemStyle: { color: '#f59e0b' },
+        lineStyle: { color: pal.warning, width: 2, type: 'dashed' as const },
+        itemStyle: { color: pal.warning },
         connectNulls: true,
       }] : [])],
     }
-  }, [spcData, predData])
+  }, [spcData, predData, themeToken, filter.indicator_code, aliases.indicators])
 
   // MR Chart option
   const mrChartOption = useMemo<EChartsOption | null>(() => {
@@ -334,10 +343,10 @@ export const SPCPage: React.FC = () => {
     const times = mrData.times.map(t => formatTime(t))
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis',
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
           const idx = p.dataIndex
@@ -346,7 +355,7 @@ export const SPCPage: React.FC = () => {
           const pt = data_points[idx]
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
-          const violation = mrValue > ucl ? '<br/><span style="color:#ef4444;font-weight:bold">⚠ 超出UCL</span>' : ''
+          const violation = mrValue > ucl ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 超出UCL</span>' : ''
           return `<b>${escapeHtml(time)}</b>${sampleInfo}${remarkInfo}<br/>MR: <b>${escapeHtml(String(mrValue))}</b>${violation}`
         },
       },
@@ -354,10 +363,10 @@ export const SPCPage: React.FC = () => {
       xAxis: {
         type: 'category',
         data: times,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
         axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
-      yAxis: { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+      yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [{
         name: '移动极差',
         type: 'line',
@@ -365,17 +374,17 @@ export const SPCPage: React.FC = () => {
         symbolSize: 6,
         data: mrData.values.map((v) => ({
           value: parseFloat(v.toFixed(3)),
-          itemStyle: v > ucl ? { color: '#ef4444' } : { color: '#8b5cf6' },
+          itemStyle: v > ucl ? { color: pal.danger } : { color: pal.secondary },
         })),
-        lineStyle: { color: '#8b5cf6', width: 2 },
+        lineStyle: { color: pal.secondary, width: 2 },
         markLine: {
           symbol: 'none',
           silent: true,
           data: [
             {
               yAxis: ucl,
-              lineStyle: { color: '#f59e0b', type: 'dashed' },
-              label: { formatter: `UCL=${ucl.toFixed(3)}`, color: '#f59e0b', fontSize: 10, position: 'insideEndTop' },
+              lineStyle: { color: pal.warning, type: 'dashed' },
+              label: { formatter: `UCL=${ucl.toFixed(3)}`, color: pal.warning, fontSize: 10, position: 'insideEndTop' },
             },
             {
               yAxis: cl,
@@ -386,7 +395,7 @@ export const SPCPage: React.FC = () => {
         },
       }],
     }
-  }, [spcData, mrData])
+  }, [spcData, mrData, themeToken])
 
   // EWMA Chart option
   const ewmaChartOption = useMemo<EChartsOption | null>(() => {
@@ -407,25 +416,25 @@ export const SPCPage: React.FC = () => {
     if (usl != null) {
       markLineData.push({
         yAxis: usl,
-        lineStyle: { color: '#ef4444', type: 'dotted', width: 1.5 },
-        label: { formatter: `USL=${usl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.danger, type: 'dotted', width: 1.5 },
+        label: { formatter: `USL=${usl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' },
       })
     }
     if (lsl != null) {
       markLineData.push({
         yAxis: lsl,
-        lineStyle: { color: '#ef4444', type: 'dotted', width: 1.5 },
-        label: { formatter: `LSL=${lsl}`, color: '#ef4444', fontSize: 10, position: 'insideEndTop' },
+        lineStyle: { color: pal.danger, type: 'dotted', width: 1.5 },
+        label: { formatter: `LSL=${lsl}`, color: pal.danger, fontSize: 10, position: 'insideEndTop' },
       })
     }
 
     const violationSet = new Set(violations)
 
     return {
-      ...chartTheme,
+      ...buildChartTheme(),
       tooltip: {
         trigger: 'axis',
-        ...tooltipStyle,
+        ...buildTooltipStyle(),
         formatter: (params: DefaultLabelFormatterCallbackParams | DefaultLabelFormatterCallbackParams[]) => {
           const p = (Array.isArray(params) ? params[0] : params) as unknown as EChartsParam
           const idx = p.dataIndex
@@ -433,7 +442,7 @@ export const SPCPage: React.FC = () => {
           const sampleInfo = pt?.sample_id ? `<br/>样品编码: ${escapeHtml(pt.sample_id)}` : ''
           const remarkInfo = pt?.remark ? `<br/>备注: ${escapeHtml(pt.remark)}` : ''
           const isViolation = violationSet.has(idx)
-          const violation = isViolation ? '<br/><span style="color:#ef4444;font-weight:bold">⚠ 越界点</span>' : ''
+          const violation = isViolation ? '<br/><span style="color:${pal.danger};font-weight:bold">⚠ 越界点</span>' : ''
           const uclVal = ucl[idx]?.toFixed(4) ?? '-'
           const lclVal = lcl[idx]?.toFixed(4) ?? '-'
           return `<b>${escapeHtml(pt?.time ?? '')}</b>${sampleInfo}${remarkInfo}<br/>EWMA: <b>${escapeHtml(String((p.value as number).toFixed(4)))}</b><br/>UCL: ${uclVal} / LCL: ${lclVal}${violation}`
@@ -443,10 +452,10 @@ export const SPCPage: React.FC = () => {
       xAxis: {
         type: 'category',
         data: times,
-        ...chartTheme.xAxis,
+        ...buildChartTheme().xAxis,
         axisLabel: { ...(chartTheme.xAxis as { axisLabel?: Record<string, unknown> })?.axisLabel, rotate: times.length > 15 ? 30 : 0 },
       },
-      yAxis: { type: 'value' as const, ...chartTheme.yAxis, scale: true },
+      yAxis: { type: 'value' as const, ...buildChartTheme().yAxis, scale: true },
       series: [
         {
           name: 'EWMA',
@@ -457,10 +466,10 @@ export const SPCPage: React.FC = () => {
           data: values.map((v, i) => ({
             value: parseFloat(v.toFixed(4)),
             itemStyle: violationSet.has(i)
-              ? { color: '#ef4444' }
-              : { color: '#8b5cf6' },
+              ? { color: pal.danger }
+              : { color: pal.secondary },
           })),
-          lineStyle: { color: '#8b5cf6', width: 2 },
+          lineStyle: { color: pal.secondary, width: 2 },
           markLine: {
             symbol: 'none',
             silent: true,
@@ -471,7 +480,7 @@ export const SPCPage: React.FC = () => {
           name: 'UCL',
           type: 'line',
           symbol: 'none',
-          lineStyle: { color: '#f59e0b', type: 'dashed', width: 1.5 },
+          lineStyle: { color: pal.warning, type: 'dashed', width: 1.5 },
           data: ucl.map(v => parseFloat(v.toFixed(4))),
           z: 1,
         },
@@ -479,7 +488,7 @@ export const SPCPage: React.FC = () => {
           name: 'LCL',
           type: 'line',
           symbol: 'none',
-          lineStyle: { color: '#f59e0b', type: 'dashed', width: 1.5 },
+          lineStyle: { color: pal.warning, type: 'dashed', width: 1.5 },
           data: lcl.map(v => parseFloat(v.toFixed(4))),
           z: 1,
         },
@@ -492,7 +501,7 @@ export const SPCPage: React.FC = () => {
         },
       ],
     }
-  }, [spcData, chartType])
+  }, [spcData, chartType, themeToken])
 
   const { containerRef: iChartRef, chartClassName: iChartClassName } = useChart(iChartOption)
   const { containerRef: mrChartRef, chartClassName: mrChartClassName } = useChart(mrChartOption)
@@ -593,6 +602,13 @@ export const SPCPage: React.FC = () => {
         {loading && <span className={styles.loadingText}>加载中...</span>}
       </div>
 
+      {enabledProducts.length === 0 ? (
+        <EmptyState
+          title="暂无可用品项"
+          description="请先在配置管理启用品项"
+        />
+      ) : (
+      <>
       {/* KPI Stats Cards */}
       <div className={styles.kpiGrid}>
         <div className={`${styles.kpiCard} ${styles.kpiCardCyan}`}>
@@ -872,6 +888,8 @@ export const SPCPage: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   )

@@ -13,7 +13,7 @@ import {
   GraphicComponent,
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { chartTheme } from './theme'
+import { buildChartTheme } from './theme'
 import styles from './Charts.module.css'
 
 echarts.use([
@@ -35,6 +35,10 @@ echarts.use([
   CanvasRenderer,
 ])
 
+function currentThemeKey(): string {
+  return document.documentElement.dataset.theme || 'sci-fi'
+}
+
 /**
  * ECharts hook: creates chart when container+option are both ready,
  * updates option on change, disposes on unmount.
@@ -45,6 +49,14 @@ export function useChart(option: EChartsOption | null) {
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isVisible, setIsVisible] = useState(false)
+  const [themeKey, setThemeKey] = useState(currentThemeKey)
+
+  useEffect(() => {
+    const onThemeChange = () => setThemeKey(currentThemeKey())
+    const observer = new MutationObserver(onThemeChange)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const el = containerRef.current
@@ -54,13 +66,14 @@ export function useChart(option: EChartsOption | null) {
     if (!chartRef.current || chartRef.current.getDom() !== el) {
       chartRef.current?.dispose()
       chartRef.current = echarts.init(el)
-      chartRef.current.setOption(chartTheme)
+      chartRef.current.setOption(buildChartTheme())
+    } else {
+      chartRef.current.setOption(buildChartTheme())
     }
 
     // Apply option with smooth animation
     if (option) {
       setIsLoading(false)
-      // Add slight delay for fade-in effect
       requestAnimationFrame(() => {
         chartRef.current?.setOption({
           ...option,
@@ -89,7 +102,7 @@ export function useChart(option: EChartsOption | null) {
       chartRef.current?.dispose()
       chartRef.current = null
     }
-  }, [option])
+  }, [option, themeKey])
 
   return {
     containerRef,
