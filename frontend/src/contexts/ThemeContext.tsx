@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type AppTheme = 'sci-fi' | 'fresh' | 'business'
 
@@ -47,7 +47,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
     try {
       localStorage.setItem(STORAGE_KEY, theme)

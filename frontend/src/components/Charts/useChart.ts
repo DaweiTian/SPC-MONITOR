@@ -72,9 +72,10 @@ export function useChart(option: EChartsOption | null) {
     }
 
     // Apply option with smooth animation
+    let rafId = 0
     if (option) {
       setIsLoading(false)
-      requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
         chartRef.current?.setOption({
           ...option,
           animation: true,
@@ -97,6 +98,7 @@ export function useChart(option: EChartsOption | null) {
     window.addEventListener('resize', onResize)
 
     return () => {
+      cancelAnimationFrame(rafId)
       window.removeEventListener('resize', onResize)
       ro.disconnect()
       chartRef.current?.dispose()

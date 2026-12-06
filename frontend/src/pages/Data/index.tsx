@@ -7,6 +7,7 @@ import styles from './Data.module.css'
 
 const PAGE_SIZE = 20
 const QUERY_KEY = 'ft1_data_query'
+const QUERY_VERSION = 1
 
 interface QueryMemory {
   filter: { product_code: string; indicator_code: string; date_from: string; date_to: string }
@@ -18,16 +19,21 @@ function loadQueryMemory(): QueryMemory | null {
   try {
     const raw = sessionStorage.getItem(QUERY_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<QueryMemory>
+    const parsed = JSON.parse(raw) as Partial<QueryMemory> & { version?: number }
     if (!parsed?.filter) return null
+    if (parsed.version !== QUERY_VERSION) return null
+    const filter = {
+      product_code: parsed.filter.product_code ?? '',
+      indicator_code: parsed.filter.indicator_code ?? '',
+      date_from: parsed.filter.date_from ?? '',
+      date_to: parsed.filter.date_to ?? '',
+    }
+    const queryEmpty = !filter.product_code && !filter.indicator_code && !filter.date_from && !filter.date_to
+    let page = parsed.page && parsed.page >= 1 ? Math.floor(parsed.page) : 1
+    if (queryEmpty && page > 1) page = 1
     return {
-      filter: {
-        product_code: parsed.filter.product_code ?? '',
-        indicator_code: parsed.filter.indicator_code ?? '',
-        date_from: parsed.filter.date_from ?? '',
-        date_to: parsed.filter.date_to ?? '',
-      },
-      page: parsed.page && parsed.page >= 1 ? Math.floor(parsed.page) : 1,
+      filter,
+      page,
       hasSearched: !!parsed.hasSearched,
     }
   } catch {
@@ -90,6 +96,7 @@ export const DataPage: React.FC = () => {
   useEffect(() => {
     try {
       sessionStorage.setItem(QUERY_KEY, JSON.stringify({
+        version: QUERY_VERSION,
         filter,
         page,
         hasSearched,
@@ -142,7 +149,10 @@ export const DataPage: React.FC = () => {
         indicator_code: filter.indicator_code || undefined,
       }, { signal })
       setData(result.data || [])
-      setTotal(result.total || 0)
+      const newTotal = result.total || 0
+      setTotal(newTotal)
+      const newTotalPages = Math.max(1, Math.ceil(newTotal / PAGE_SIZE))
+      if (page > newTotalPages) setPage(1)
     } catch (e: unknown) {
       if (e instanceof Error && e.name === 'AbortError') return
       console.error('获取数据失败:', e)
@@ -151,12 +161,11 @@ export const DataPage: React.FC = () => {
     }
   }, [filter.product_code, filter.indicator_code, filter.date_from, filter.date_to, page])
 
-  const restoredRef = useRef(false)
+  const lastFilterRef = useRef(`${savedQuery?.filter.product_code ?? ''}|${savedQuery?.filter.indicator_code ?? ''}|${savedQuery?.filter.date_from ?? ''}|${savedQuery?.filter.date_to ?? ''}`)
   useEffect(() => {
-    if (!restoredRef.current) {
-      restoredRef.current = true
-      return
-    }
+    const key = `${filter.product_code}|${filter.indicator_code}|${filter.date_from}|${filter.date_to}`
+    if (lastFilterRef.current === key) return
+    lastFilterRef.current = key
     if (!hasSearched) return
     setPage(1)
   }, [filter.product_code, filter.indicator_code, filter.date_from, filter.date_to])

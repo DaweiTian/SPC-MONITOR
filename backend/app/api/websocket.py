@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["WebSocket"])
 
 websocket_clients: Set[WebSocket] = set()
+_query_param_key_warned = False
 
 async def broadcast_data(data: dict):
     if not websocket_clients:
@@ -29,7 +30,13 @@ async def broadcast_typed(msg_type: str, data: dict):
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     # Accept api_key from header (preferred) or query param (backward compat)
-    api_key = websocket.headers.get("x-api-key") or websocket.query_params.get("api_key")
+    global _query_param_key_warned
+    header_key = websocket.headers.get("x-api-key")
+    query_key = websocket.query_params.get("api_key")
+    api_key = header_key or query_key
+    if query_key and not header_key and not _query_param_key_warned:
+        _query_param_key_warned = True
+        logger.warning("api_key 走 query param 已弃用，请用 X-API-Key 头")
     from backend.app.core.auth import is_authorized_api_key
 
     client_host = websocket.client.host if websocket.client else ""

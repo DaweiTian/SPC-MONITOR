@@ -3,7 +3,7 @@ import { api } from '../services'
 import { withRetry } from '../utils/retry'
 import type { Indicator } from '../types'
 
-const PRED_TARGET_NAMES: Record<string, string> = { saturated_fat: '饱和脂肪' }
+export const PRED_TARGET_NAMES: Record<string, string> = { saturated_fat: '饱和脂肪' }
 
 export function predictedIndicatorCode(target: string): string {
   return `${target}_pred`

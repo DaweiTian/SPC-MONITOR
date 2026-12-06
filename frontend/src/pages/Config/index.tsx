@@ -132,6 +132,10 @@ const DEFAULT_FTA_CONFIG: FTAConfig = {
 
 /* ── Tag helper ──────────────────────────────────────────────── */
 
+function isZeroProduct(p: { name?: string; code?: string }): boolean {
+  return /zero|调零/i.test(p.name || '') || /zero|调零/i.test(p.code || '')
+}
+
 const StatusTag: React.FC<{ label: string; color: 'green' | 'blue' | 'orange' | 'red' }> = ({ label, color }) => (
   <span className={`${styles.tag} ${styles[`tag${color.charAt(0).toUpperCase() + color.slice(1)}`]}`}>
     <span className={`${styles.tagDot} ${styles[`tagDot${color.charAt(0).toUpperCase() + color.slice(1)}`]}`} />
@@ -487,8 +491,9 @@ export const ConfigPage: React.FC = () => {
           // 默认全选品项；排除调零 Zero 类，避免占满导入额度
           const list = (status.products || []) as Array<{ name: string; code: string }>
           const defaultSel = list
+            .filter(p => !isZeroProduct(p))
             .map(p => p.code || p.name)
-            .filter(c => c && !/zero|调零/i.test(c))
+            .filter(c => c)
           setSelectedImportProducts(defaultSel.length ? defaultSel : list.map(p => p.code || p.name))
           const total = status.total_samples || 0
           // 默认自定义数量，避免误点全量导入
@@ -1923,7 +1928,7 @@ export const ConfigPage: React.FC = () => {
                     onClick={() => {
                       const list = initStatus.products || []
                       setSelectedImportProducts(
-                        list.map(p => p.code || p.name).filter(c => !/zero|调零/i.test(c))
+                        list.filter(p => !isZeroProduct(p)).map(p => p.code || p.name)
                       )
                     }}
                   >
@@ -1944,7 +1949,7 @@ export const ConfigPage: React.FC = () => {
                     ? initStatus.products.map(p => {
                       const code = p.code || p.name
                       const checked = selectedImportProducts.includes(code)
-                      const isZero = /zero|调零/i.test(code)
+                      const isZero = isZeroProduct(p)
                       return (
                         <label
                           key={code}
@@ -1980,7 +1985,10 @@ export const ConfigPage: React.FC = () => {
                 </div>
                 <p style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 6 }}>
                   已选 {selectedImportProducts.length} 个品项
-                  {selectedImportProducts.some(c => /zero|调零/i.test(c)) && (
+                  {selectedImportProducts.some(c => {
+                    const p = initStatus.products?.find(x => (x.code || x.name) === c)
+                    return p ? isZeroProduct(p) : /zero|调零/i.test(c)
+                  }) && (
                     <span style={{ color: 'var(--accent-orange)' }}>（含调零品项，可能占用导入额度）</span>
                   )}
                 </p>

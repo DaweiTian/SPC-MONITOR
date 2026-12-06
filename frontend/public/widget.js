@@ -530,8 +530,14 @@
   function handleOpacityChange(value) {
     var alpha = Math.max(0.1, Math.min(1.0, value / 100));
     if (opacityValue) opacityValue.textContent = value + '%';
-    var theme = document.documentElement.getAttribute('data-widget-theme') || 'sci-fi';
-    var base = theme === 'fresh' ? '240, 247, 244' : theme === 'business' ? '244, 246, 249' : '10, 14, 26';
+    var base;
+    try {
+      base = getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim();
+    } catch (e) { base = ''; }
+    if (!base) {
+      var theme = document.documentElement.getAttribute('data-widget-theme') || 'sci-fi';
+      base = theme === 'fresh' ? '240, 247, 244' : theme === 'business' ? '244, 246, 249' : '10, 14, 26';
+    }
     document.body.style.background = 'rgba(' + base + ',' + alpha + ')';
     try { localStorage.setItem('widget_opacity', value); } catch (e) {}
   }

@@ -636,7 +636,7 @@ app.include_router(alerts_router, prefix="/api", dependencies=_auth)
 app.include_router(data_router, prefix="/api", dependencies=_auth)
 app.include_router(config_router, prefix="/api", dependencies=_auth)
 app.include_router(predict_router, prefix="/api", dependencies=_auth)
-app.include_router(ws_router, prefix="/api")  # No auth dependency; WS uses query-param key
+app.include_router(ws_router, prefix="/api")  # WS handshake self-validates Key/session token
 
 @app.get("/api/health")
 def health():

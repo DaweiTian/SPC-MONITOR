@@ -42,11 +42,15 @@ xcopy /E /I /Q /Y ft1-backend-dist\run.dist "%BACKEND_DIST%" >nul || (echo 后�
 xcopy /E /I /Q /Y data "%BACKEND_DIST%\data" >nul || (echo 数据目录复制失败 & pause & exit /b 1)
 REM 不把现场采集库打进安装包，避免覆盖工厂已采数据
 if exist "%BACKEND_DIST%\data\monitor.db" del /f /q "%BACKEND_DIST%\data\monitor.db"
+if exist "%BACKEND_DIST%\data\monitor.db" (echo 错误: monitor.db 删除失败（文件可能被占用） & pause & exit /b 1)
 if exist "%BACKEND_DIST%\data\monitor.db-wal" del /f /q "%BACKEND_DIST%\data\monitor.db-wal"
+if exist "%BACKEND_DIST%\data\monitor.db-wal" (echo 错误: monitor.db-wal 删除失败（文件可能被占用） & pause & exit /b 1)
 if exist "%BACKEND_DIST%\data\monitor.db-shm" del /f /q "%BACKEND_DIST%\data\monitor.db-shm"
+if exist "%BACKEND_DIST%\data\monitor.db-shm" (echo 错误: monitor.db-shm 删除失败（文件可能被占用） & pause & exit /b 1)
 if exist "%BACKEND_DIST%\data\monitor.db-journal" del /f /q "%BACKEND_DIST%\data\monitor.db-journal"
+if exist "%BACKEND_DIST%\data\monitor.db-journal" (echo 错误: monitor.db-journal 删除失败（文件可能被占用） & pause & exit /b 1)
 echo   已从安装包移除 monitor.db（保护现场数据）
-REM 清理历史误拷贝的嵌套垃圾目录（仅叶子名；%BACKEND_DIST% 是字面目录名，不是变量展开）
+REM 清理历史误拷贝的嵌套垃圾目录（仅叶子名；%BACKEND_DIST% 会被 cmd 展开为完整路径，拼进叶子列表后不会命中，可忽略）
 powershell -NoProfile -Command "$b = '%BACKEND_DIST%'; foreach ($n in @('ft1-backend','dist','run.dist','%BACKEND_DIST%')) { $p = Join-Path (Join-Path $b 'backend') $n; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force; Write-Host ('  cleaned backend\' + $n) } }"
 REM 仅复制非敏感配置文件（排除 db_config/mdb_config/fta_config/server_config 等含凭据的运行时配置）
 if not exist "!PROJECT_DIR!backend\conf" (echo 错误: backend\conf 目录不存在 & pause & exit /b 1)

@@ -138,14 +138,6 @@ def get_conf_path(filename: str) -> str:
     return str(user_conf / filename)
 
 
-def get_default_conf_path(filename: str) -> str:
-    """返回安装目录默认配置路径（只读默认值）。"""
-    if "/" in filename or "\\" in filename or ".." in filename:
-        raise ValueError(f"Invalid config filename: {filename}")
-    return str(_CONF_DIR / filename)
-
-
-
 # ---- 服务器配置 ----
 
 SERVER_CONFIG_FILE = get_conf_path("server_config.json")

@@ -562,8 +562,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               <span className={styles.topbarInfoLabel} data-tauri-drag-region>监测品项:</span>
               <span className={styles.topbarInfoValue} data-tauri-drag-region>{sourceStatus.backendReachable ? (currentProduct || '获取中...') : '未连接'}</span>
             </div>
-            <div className={styles.topbarStatus} style={{ color: statusDisplay.color === 'green' ? '#10b981' : statusDisplay.color === 'blue' ? '#3b82f6' : '#ef4444' }} data-tauri-drag-region>
-              <span className={styles.topbarDot} style={{ background: statusDisplay.color === 'green' ? '#10b981' : statusDisplay.color === 'blue' ? '#3b82f6' : '#ef4444' }} data-tauri-drag-region /> {statusDisplay.text}
+            <div className={styles.topbarStatus} style={{ color: statusDisplay.color === 'green' ? 'var(--accent-green)' : statusDisplay.color === 'blue' ? 'var(--accent-blue)' : 'var(--accent-red)' }} data-tauri-drag-region>
+              <span className={styles.topbarDot} style={{ background: statusDisplay.color === 'green' ? 'var(--accent-green)' : statusDisplay.color === 'blue' ? 'var(--accent-blue)' : 'var(--accent-red)' }} data-tauri-drag-region /> {statusDisplay.text}
             </div>
             <div className={styles.topbarClock} data-tauri-drag-region>{clock}</div>
           </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../services/api'
 import { withRetry } from '../utils/retry'
+import { PRED_TARGET_NAMES } from './useIndicators'
 
 export function useAppMetadata() {
   const [aliases, setAliases] = useState<{ products: Record<string, string>; indicators: Record<string, string> }>({ products: {}, indicators: {} })
@@ -32,7 +33,8 @@ export function useAppMetadata() {
       if (code.endsWith('_pred')) {
         const base = code.slice(0, -5)
         const baseName = aliases.indicators[base]
-          || (base === 'saturated_fat' ? '饱和脂肪' : base)
+          || PRED_TARGET_NAMES[base]
+          || base
         return `${baseName}（预测）`
       }
       return code

@@ -161,7 +161,6 @@ backend/conf/fta_config.json
 
 # Data directory (repo root only — do not ignore frontend/src/pages/Data)
 /data/
-/data/monitor.db
 
 # Build tools (NSIS zip)
 launcher/tools/*.zip

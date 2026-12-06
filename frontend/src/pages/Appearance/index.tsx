@@ -21,10 +21,7 @@ function applyWidgetTheme(theme: WidgetTheme) {
   try {
     localStorage.setItem(WIDGET_THEME_KEY, theme)
   } catch { /* ignore */ }
-  // 同步给桌面小组件（同域 localStorage / 自定义事件）
-  try {
-    window.dispatchEvent(new CustomEvent('ft1-widget-theme', { detail: theme }))
-  } catch { /* ignore */ }
+  // 桌面小组件通过 storage 事件跨窗口同步，CustomEvent 无法跨窗口到达
 }
 
 export const AppearanceSettings: React.FC = () => {
@@ -38,7 +35,8 @@ export const AppearanceSettings: React.FC = () => {
   })
   const [widgetOpacity, setWidgetOpacity] = useState(() => {
     try {
-      return Number(localStorage.getItem(WIDGET_OPACITY_KEY) || '88')
+      const n = Number(localStorage.getItem(WIDGET_OPACITY_KEY) || '88')
+      return Number.isFinite(n) ? Math.min(100, Math.max(40, Math.round(n))) : 88
     } catch {
       return 88
     }

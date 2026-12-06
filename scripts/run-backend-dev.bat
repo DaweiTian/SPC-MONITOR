@@ -1,4 +1,4 @@
 @echo off
-cd /d D:\Mimo-workspace\FT1-MONITOR
-set PYTHONPATH=D:\Mimo-workspace\FT1-MONITOR
+cd /d "%~dp0.."
+set "PYTHONPATH=%~dp0.."
 python backend\run.py --host 127.0.0.1 --port 18080
