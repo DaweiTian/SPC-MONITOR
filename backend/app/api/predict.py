@@ -1136,19 +1136,28 @@ def get_cross_indicator_prediction(
     source_data = _get_data(source, product, limit=limit)
     source_data.reverse()
 
-    # M8模式：获取蛋白质和酸度数据（优先匹配最新一条源数据的样品/日期）
-    protein_val = None
-    acidity_val = None
-    if prediction_method == "random_forest":
+    # M8模式：逐条取同批次特征（按 sample_id 缓存），避免整条序列共用最新样本的蛋白/酸度
+    feature_cache: dict = {}
+    logged_missing = False
+
+    def _features_for(d):
+        nonlocal logged_missing
+        if prediction_method != "random_forest":
+            return None, None
         from backend.app.engine.predictor.cross_indicator import fetch_cooccurring_features
-        latest_src = source_data[-1] if source_data else {}
-        features = fetch_cooccurring_features(
-            storage, product,
-            sample_id=latest_src.get("sample_id"),
-            sample_time=latest_src.get("sample_time"),
-        )
-        protein_val = features["protein"]
-        acidity_val = features["acidity"]
+        cache_key = d.get("sample_id") or d.get("sample_time")
+        features = feature_cache.get(cache_key)
+        if features is None:
+            features = fetch_cooccurring_features(
+                storage, product,
+                sample_id=d.get("sample_id"),
+                sample_time=d.get("sample_time"),
+            )
+            feature_cache[cache_key] = features
+        if features["source"] == "missing" and not logged_missing:
+            logged_missing = True
+            logger.info(f"M8数据缺失: {product} 蛋白质/酸度均无历史数据，使用模型默认值")
+        return features["protein"], features["acidity"]
 
     predicted_data = []
     latest_predicted = None
@@ -1158,6 +1167,7 @@ def get_cross_indicator_prediction(
         src_val = d.get("value")
         if src_val is None:
             continue
+        protein_val, acidity_val = _features_for(d)
         result = predict_cross_indicator(
             float(src_val), float(coefficient), source, target,
             prediction_method=prediction_method,

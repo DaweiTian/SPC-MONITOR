@@ -290,38 +290,61 @@ class OnlineStorage:
             return count
 
     def save_predicted_data(self, records: list[dict[str, Any]]) -> int:
-        """保存预测数据，自动标记is_predicted=1。同键已有记录（含真实数据）则跳过。"""
+        """保存预测数据，自动标记 is_predicted=1。
+
+        同键是实测数据时跳过（真实数据永不覆盖）；同键已是预测行时刷新其值，
+        使库里预测序列始终反映当前模型/配置的计算结果。
+        """
         if not records:
             return 0
         with self._connection() as conn:
             saved = 0
             for r in records:
                 try:
-                    cursor = conn.execute(
-                        """INSERT INTO monitor_data
-                           (indicator_code, indicator_name, product_code, product_name,
-                            value, unit, sample_time, sample_id, remark, is_predicted)
-                           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1
-                           WHERE NOT EXISTS (
-                               SELECT 1 FROM monitor_data
+                    key = (r.get("indicator_code"), r.get("product_code"), r.get("sample_time"))
+                    existing = conn.execute(
+                        """SELECT is_predicted FROM monitor_data
+                           WHERE indicator_code = ? AND product_code = ? AND sample_time = ?""",
+                        key,
+                    ).fetchone()
+                    if existing is not None:
+                        if existing["is_predicted"] != 1:
+                            continue
+                        conn.execute(
+                            """UPDATE monitor_data
+                               SET indicator_name = ?, value = ?, unit = ?, sample_id = ?, remark = ?
                                WHERE indicator_code = ? AND product_code = ? AND sample_time = ?
-                           )""",
-                        (
-                            r.get("indicator_code"),
-                            r.get("indicator_name"),
-                            r.get("product_code"),
-                            r.get("product_name"),
-                            r.get("value"),
-                            r.get("unit", "g/100g"),
-                            r.get("sample_time"),
-                            r.get("sample_id"),
-                            r.get("remark"),
-                            r.get("indicator_code"),
-                            r.get("product_code"),
-                            r.get("sample_time"),
-                        ),
-                    )
-                    if cursor.rowcount > 0:
+                                 AND is_predicted = 1""",
+                            (
+                                r.get("indicator_name"),
+                                r.get("value"),
+                                r.get("unit", "g/100g"),
+                                r.get("sample_id"),
+                                r.get("remark"),
+                                r.get("indicator_code"),
+                                r.get("product_code"),
+                                r.get("sample_time"),
+                            ),
+                        )
+                        saved += 1
+                    else:
+                        conn.execute(
+                            """INSERT INTO monitor_data
+                               (indicator_code, indicator_name, product_code, product_name,
+                                value, unit, sample_time, sample_id, remark, is_predicted)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
+                            (
+                                r.get("indicator_code"),
+                                r.get("indicator_name"),
+                                r.get("product_code"),
+                                r.get("product_name"),
+                                r.get("value"),
+                                r.get("unit", "g/100g"),
+                                r.get("sample_time"),
+                                r.get("sample_id"),
+                                r.get("remark"),
+                            ),
+                        )
                         saved += 1
                 except Exception as e:
                     logger.warning(f"保存预测记录失败: {e}")
