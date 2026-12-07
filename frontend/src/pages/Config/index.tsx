@@ -212,8 +212,8 @@ export const ConfigPage: React.FC = () => {
   const [predictionMethod, setPredictionMethod] = useState<'linear' | 'random_forest'>('random_forest')
   // M8 模型训练覆盖的品项类别（有训练数据，预测精度高）
   const M8_TRAINED_CATEGORIES = new Set([
-    'sterilized_milk', 'fermented_milk', 'flavored_drink', 'modified_milk',
-    'milk_flavored_drink', 'milk_drink', 'plant_protein',
+    'sterilized_milk', 'modified_milk', 'fermented_milk', 'milk_drink',
+    'juice_drink', 'milk_flavored_drink',
   ])
   const [m8ModelInfo, setM8ModelInfo] = useState<{
     m8_available: boolean
@@ -2407,7 +2407,7 @@ export const ConfigPage: React.FC = () => {
                       )}
                       {predictionMethod === 'random_forest' && (
                         <div style={{ color: 'var(--text-muted)' }}>
-                          <div>有酸度 → M8 (MAPE≈2.4%) | 无酸度 → M8-Lite (MAPE≈3.0%)</div>
+                          <div>有酸度 → M8 (MAPE≈3.4%) | 无酸度 → M8-Lite (MAPE≈3.7%)</div>
                           <span style={{ fontSize: '11px' }}>蛋白质缺失时使用默认值 | 模型不可用时降级为线性K值</span>
                           {m8ModelInfo?.m8_available && (
                             <div style={{ marginTop: '4px', fontSize: '11px', opacity: 0.8 }}>
@@ -2428,7 +2428,7 @@ export const ConfigPage: React.FC = () => {
                           )}
                           {selectedCategory && !M8_TRAINED_CATEGORIES.has(selectedCategory) && (
                             <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--accent-orange)' }}>
-                              ⚠ 当前品项「{predictionCategories[selectedCategory]?.name || selectedCategory}」不在M8训练集内，预测精度可能较低，建议选择线性公式
+                              ⚠ 当前品项「{predictionCategories[selectedCategory]?.name || selectedCategory}」不在M8随机森林训练集内，预测精度可能较低（自动回退K系数/线性公式）
                             </div>
                           )}
                         </div>

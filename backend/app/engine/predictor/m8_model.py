@@ -4,8 +4,10 @@
   - M8 完整模型 (5特征): 脂肪+品项+季节+蛋白质+酸度
   - M8-Lite 模型 (4特征): 脂肪+品项+季节+蛋白质（无酸度时自动切换）
 
-酸度可用 → M8 完整 (MAPE≈2.4%)
-酸度缺失 → M8-Lite  (MAPE≈3.0%，仍远优于线性K值 MAPE≈5.1%)
+酸度可用 → M8 完整，酸度缺失 → M8-Lite；品项按训练分层路由：
+  - A/B 级品项走随机森林
+  - C 级品项用 pkl 内 k_fallback 的 K 系数（预测 = k × 脂肪）
+  - D 级品项不建模，抛 FeatureMissingError 由调用方降级
 """
 
 import logging
@@ -49,8 +51,7 @@ PRODUCT_LABELS = [
 SEASON_LABELS = ["冬季", "夏季", "春秋"]
 
 TRAINED_CATEGORIES = {
-    "调制乳", "发酵乳", "风味饮料", "灭菌乳",
-    "乳味饮料", "乳饮料", "植物蛋白饮品",
+    "灭菌乳", "调制乳", "发酵乳", "乳饮料", "果蔬汁类饮料", "乳味饮料",
 }
 
 _DEFAULT_PROTEIN = 3.2
@@ -72,6 +73,23 @@ def _get_season(month: int) -> str:
 
 def _resolve_model_dir():
     return os.path.join(os.path.dirname(__file__), "..", "..", "..", "models")
+
+
+def _extract_meta(data: dict) -> dict:
+    """兼容新旧 pkl 元数据格式：旧版 version/metrics，v2 起 trained_at/train_metrics。"""
+    version = data.get("version") or str(data.get("trained_at", ""))[:10]
+    metrics = data.get("metrics")
+    if not metrics:
+        train = data.get("train_metrics") or {}
+        cv = data.get("cv_metrics") or {}
+        metrics = {
+            "r2": train.get("R2"),
+            "mape": train.get("MAPE"),
+            "mape_le5_pct": train.get("p5"),
+            "cv_r2": cv.get("R2"),
+        }
+        metrics = {k: v for k, v in metrics.items() if v is not None}
+    return {"version": version, "metrics": metrics}
 
 
 class M8ModelEngine:
@@ -103,6 +121,8 @@ class M8ModelEngine:
         self._season_encoder = None
         self._full_meta = {}      # version, metrics 等元信息
         self._lite_meta = {}
+        self._type_tier = {}      # 品项中文名 → 分层（A/B=RF, C=K系数, D=不建模）
+        self._k_fallback = {}     # 品项中文名 → {"k": float, ...}
         self._load_models()
 
     # ------------------------------------------------------------------
@@ -123,10 +143,9 @@ class M8ModelEngine:
                 self._model_full = data["model"]
                 self._product_encoder = data["le_type"]
                 self._season_encoder = data["le_season"]
-                self._full_meta = {
-                    "version": data.get("version", ""),
-                    "metrics": data.get("metrics", {}),
-                }
+                self._full_meta = _extract_meta(data)
+                self._type_tier = data.get("type_tier") or {}
+                self._k_fallback = data.get("k_fallback") or {}
                 logger.info("M8 完整模型加载成功 (5特征) version=%s", self._full_meta["version"] or "unknown")
         except Exception as exc:
             logger.warning("M8 完整模型加载失败: %r", exc)
@@ -144,10 +163,11 @@ class M8ModelEngine:
                     self._product_encoder = data["le_type"]
                 if self._season_encoder is None:
                     self._season_encoder = data["le_season"]
-                self._lite_meta = {
-                    "version": data.get("version", ""),
-                    "metrics": data.get("metrics", {}),
-                }
+                self._lite_meta = _extract_meta(data)
+                if not self._type_tier:
+                    self._type_tier = data.get("type_tier") or {}
+                if not self._k_fallback:
+                    self._k_fallback = data.get("k_fallback") or {}
                 logger.info("M8-Lite 模型加载成功 (4特征) version=%s", self._lite_meta["version"] or "unknown")
         except Exception as exc:
             logger.warning("M8-Lite 模型加载失败: %r", exc)
@@ -211,6 +231,25 @@ class M8ModelEngine:
             raise FeatureMissingError(
                 f"无法识别的品项编码: '{product_category}'，"
                 f"支持的编码: {list(CATEGORY_TO_CHINESE.keys())}"
+            )
+
+        # --- 品项分层路由（v2 起）：C 级 K 系数 / D 级不建模 / 其余 RF ---
+        tier = str(self._type_tier.get(category_cn, ""))
+        k_entry = self._k_fallback.get(category_cn)
+        if k_entry is not None and not tier.startswith("D"):
+            k = float(k_entry["k"] if isinstance(k_entry, dict) else k_entry)
+            predicted = k * fat_value
+            return {
+                "predicted_value": round(predicted, 4),
+                "method": "k_fallback",
+                "model_name": "K系数",
+                "model_key": "k_fallback",
+                "features": {"fat": fat_value, "product_type": category_cn},
+                "used_defaults": [],
+            }
+        if tier.startswith("D"):
+            raise FeatureMissingError(
+                f"品项「{category_cn}」不参与建模（D级），请以实测为准或改用线性公式"
             )
 
         try:

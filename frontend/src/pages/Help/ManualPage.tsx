@@ -1028,7 +1028,7 @@ export const ManualPage: React.FC = () => {
             <tbody>
               <tr><td><b>线性公式（可选方案一）</b></td><td><b>0.985</b></td><td><b>0.071</b></td><td>饱和脂肪 = 脂肪 × 0.6278</td></tr>
               <tr><td>线性+截距</td><td>0.985</td><td>0.071</td><td>饱和脂肪 = 0.6187×脂肪 + 0.036</td></tr>
-              <tr><td><b>M8随机森林（可选方案二）</b></td><td><b>0.986</b></td><td><b>0.068</b></td><td>MAPE≈2.4%，多特征联合建模</td></tr>
+              <tr><td><b>M8随机森林（可选方案二）</b></td><td><b>0.986</b></td><td><b>0.068</b></td><td>MAPE≈3.4%，多特征联合建模</td></tr>
               <tr><td>梯度提升(ML)</td><td>0.986</td><td>0.068</td><td>同随机森林，但模型更复杂</td></tr>
             </tbody>
           </table>
@@ -1058,15 +1058,15 @@ export const ManualPage: React.FC = () => {
             <thead><tr><th>维度</th><th>线性公式</th><th>M8随机森林</th></tr></thead>
             <tbody>
               <tr><td>乳制品R²</td><td>0.985</td><td>0.986（+0.001）</td></tr>
-              <tr><td>MAPE</td><td>≈5.1%</td><td>≈2.4%（提升53%）</td></tr>
+              <tr><td>MAPE</td><td>≈5.1%</td><td>≈3.4%（提升33%）</td></tr>
               <tr><td>可解释性</td><td>公式直观，可手工验算</td><td>多特征联合，需工具辅助</td></tr>
               <tr><td>输入特征</td><td>仅脂肪1个</td><td>脂肪+品项+季节+蛋白质+酸度</td></tr>
-              <tr><td>无酸度数据时</td><td>不受影响</td><td>自动降级M8-Lite（4特征，MAPE≈3.0%）</td></tr>
+              <tr><td>无酸度数据时</td><td>不受影响</td><td>自动降级M8-Lite（4特征，MAPE≈3.7%）</td></tr>
               <tr><td>计算开销</td><td>一次乘法，&lt;1ms</td><td>加载pkl模型，~10ms</td></tr>
               <tr><td>维护成本</td><td>改系数即可</td><td>需重新训练、版本管理</td></tr>
             </tbody>
           </table>
-          <p>两种方案均可在品项管理页面切换。线性公式适合快速部署和简单场景；M8随机森林在MAPE上有显著优势（5.1%→2.4%），适合追求更高精度的场景。</p>
+          <p>两种方案均可在品项管理页面切换。线性公式适合快速部署和简单场景；M8随机森林在MAPE上有优势（5.1%→3.4%），适合追求更高精度的场景。</p>
         </Concept>
 
         <Concept id="predict-m8" title="M8 随机森林模型详解" tag="预测" tagClass={s.tagStat}>
@@ -1075,8 +1075,8 @@ export const ManualPage: React.FC = () => {
           <table className={s.table}>
             <thead><tr><th>模型</th><th>特征数</th><th>输入特征</th><th>MAPE</th><th>适用条件</th></tr></thead>
             <tbody>
-              <tr><td><b>M8 完整模型</b></td><td>5</td><td>脂肪 + 品项编码 + 季节 + 蛋白质 + 酸度</td><td>≈2.4%</td><td>有酸度数据时自动使用</td></tr>
-              <tr><td><b>M8-Lite 轻量模型</b></td><td>4</td><td>脂肪 + 品项编码 + 季节 + 蛋白质</td><td>≈3.0%</td><td>无酸度数据时自动降级</td></tr>
+              <tr><td><b>M8 完整模型</b></td><td>5</td><td>脂肪 + 品项编码 + 季节 + 蛋白质 + 酸度</td><td>≈3.4%</td><td>有酸度数据时自动使用</td></tr>
+              <tr><td><b>M8-Lite 轻量模型</b></td><td>4</td><td>脂肪 + 品项编码 + 季节 + 蛋白质</td><td>≈3.7%</td><td>无酸度数据时自动降级</td></tr>
             </tbody>
           </table>
 

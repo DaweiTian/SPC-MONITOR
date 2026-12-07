@@ -14,13 +14,13 @@ MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
 PATCHES = [
     {
         "filename": "m8_saturated_fat.pkl",
-        "version": "2026-09-03",
-        "metrics": {"r2": 0.9946, "mape": 2.41, "mape_le5_pct": 88.5, "cv_r2": 0.9888},
+        "version": "2026-12-07",
+        "metrics": {"r2": 0.9937, "mape": 3.38, "mape_le5_pct": 89.9, "cv_r2": 0.9913},
     },
     {
         "filename": "m8_lite_saturated_fat.pkl",
-        "version": "2026-09-03",
-        "metrics": {"r2": 0.9941, "mape": 3.04, "mape_le5_pct": 83.8, "cv_r2": 0.9891},
+        "version": "2026-12-07",
+        "metrics": {"r2": 0.993, "mape": 3.74, "mape_le5_pct": 88.0, "cv_r2": 0.9911},
     },
 ]
 

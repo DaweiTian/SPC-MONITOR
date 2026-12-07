@@ -322,10 +322,10 @@ export const UserGuidePage: React.FC = () => {
             <thead><tr><th>方式</th><th>说明</th><th>MAPE</th><th>适用场景</th></tr></thead>
             <tbody>
               <tr><td><strong>线性公式</strong></td><td>饱和脂肪 = 脂肪 × 系数(k)</td><td>≈5.1%</td><td>快速部署，简单场景</td></tr>
-              <tr><td><strong>M8 随机森林</strong></td><td>多特征联合建模（脂肪+品项+季节+蛋白质+酸度）</td><td>≈2.4%</td><td>追求更高精度</td></tr>
+              <tr><td><strong>M8 随机森林</strong></td><td>多特征联合建模（脂肪+品项+季节+蛋白质+酸度）</td><td>≈3.4%</td><td>追求更高精度</td></tr>
             </tbody>
           </table>
-          <p>M8 模型在有酸度数据时使用完整5特征模型，无酸度时自动降级为 M8-Lite 4特征模型（MAPE≈3.0%）。未覆盖的品项自动回退到线性公式。</p>
+          <p>M8 模型在有酸度数据时使用完整5特征模型，无酸度时自动降级为 M8-Lite 4特征模型（MAPE≈3.7%）。未覆盖的品项自动回退到K系数/线性公式。</p>
 
           <h3 className={s.h3}>配置项</h3>
           <table className={s.table}>
@@ -516,8 +516,8 @@ export const UserGuidePage: React.FC = () => {
           <table className={s.table}>
             <thead><tr><th>模型</th><th>特征数</th><th>MAPE</th><th>条件</th></tr></thead>
             <tbody>
-              <tr><td><strong>M8 完整模型</strong></td><td>5（脂肪+品项+季节+蛋白质+酸度）</td><td>≈2.4%</td><td>有酸度数据</td></tr>
-              <tr><td><strong>M8-Lite</strong></td><td>4（脂肪+品项+季节+蛋白质）</td><td>≈3.0%</td><td>无酸度数据时自动降级</td></tr>
+              <tr><td><strong>M8 完整模型</strong></td><td>5（脂肪+品项+季节+蛋白质+酸度）</td><td>≈3.4%</td><td>有酸度数据</td></tr>
+              <tr><td><strong>M8-Lite</strong></td><td>4（脂肪+品项+季节+蛋白质）</td><td>≈3.7%</td><td>无酸度数据时自动降级</td></tr>
               <tr><td><strong>线性公式</strong></td><td>1（脂肪）</td><td>≈5.1%</td><td>M8 未覆盖的品项自动回退</td></tr>
             </tbody>
           </table>
